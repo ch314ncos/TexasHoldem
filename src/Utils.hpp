@@ -3,6 +3,9 @@
 #include <exception>
 #include <random>
 
+
+// ... Sasha ...
+
 // ------------------ Exceptions ------------------
 
 class Error : public std::exception {
@@ -13,14 +16,17 @@ protected:
 
 public:
     virtual ~Error() noexcept = default;
+    Error(const Error&) noexcept = default;
+    Error& operator=(const Error&) noexcept = default;
+
     const char* what() const noexcept override;
-    virtual const char* getType() const noexcept = 0;
+    virtual const char* getType() const = 0;
 };
 
 class ContainerError : public Error {
 public:
     explicit ContainerError(const char* message);
-    const char* getType() const noexcept override;
+    const char* getType() const override;
 };
 
 class IndexError : public ContainerError {
@@ -31,7 +37,7 @@ public:
     IndexError(int index, int size);
     int getIndex() const;
     int getSize() const;
-    const char* getType() const noexcept override;
+    const char* getType() const override;
 };
 
 class CapacityError : public ContainerError {
@@ -40,13 +46,13 @@ class CapacityError : public ContainerError {
 public:
     explicit CapacityError(int capacity);
     int getCapacity() const;
-    const char* getType() const noexcept override;
+    const char* getType() const override;
 };
 
 class GameError : public Error {
 public:
     explicit GameError(const char* message);
-    const char* getType() const noexcept override;
+    const char* getType() const override;
 };
 
 class InvalidActionError : public GameError {
@@ -57,7 +63,7 @@ public:
     InvalidActionError(int playerId, const char* action, const char* message);
     int getPlayerId() const;
     const char* getAction() const;
-    const char* getType() const noexcept override;
+    const char* getType() const override;
 };
 
 class InvalidBetError : public InvalidActionError {
@@ -66,34 +72,32 @@ class InvalidBetError : public InvalidActionError {
 public:
     InvalidBetError(int playerId, const char* action, int amount, const char* message);
     int getAmount() const;
-    const char* getType() const noexcept override;
+    const char* getType() const override;
 };
 
 class ConfigurationError : public Error {
 public:
     explicit ConfigurationError(const char* message);
-    const char* getType() const noexcept override;
+    const char* getType() const override;
 };
 
 class EvaluationError : public Error {
 public:
     explicit EvaluationError(const char* message);
-    const char* getType() const noexcept override;
+    const char* getType() const override;
 };
 
 class DeckEmptyError : public Error {
 public:
     DeckEmptyError();
-    const char* getType() const noexcept override;
+    const char* getType() const override;
 };
 
 class InvalidStateError : public Error {
 public:
     explicit InvalidStateError(const char* message);
-    const char* getType() const noexcept override;
+    const char* getType() const override;
 };
-
-
 
 // --------------- Array & RandomGenerator ---------------
 
@@ -172,3 +176,10 @@ public:
     int nextInt(int min, int max);
     double nextDouble();
 };
+
+
+// ... Misha ...
+
+class Card {};
+
+

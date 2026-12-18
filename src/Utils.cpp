@@ -2,6 +2,8 @@
 #include <cstring>
 
 
+// ... Sasha's part ...
+
 // ------------------ Exceptions ----------------------
 
 Error::Error(const char* message) : message_{} {
@@ -19,7 +21,7 @@ ContainerError::ContainerError(const char* message)
     : Error(message) 
 {}
 
-const char* ContainerError::getType() const noexcept {
+const char* ContainerError::getType() const {
     return "ContainerError";
 }
 
@@ -37,7 +39,7 @@ int IndexError::getSize() const {
     return size_;
 }
 
-const char* IndexError::getType() const noexcept {
+const char* IndexError::getType() const {
     return "IndexError";
 }
 
@@ -50,14 +52,14 @@ int CapacityError::getCapacity() const {
     return capacity_;
 }
 
-const char* CapacityError::getType() const noexcept {
+const char* CapacityError::getType() const {
     return "CapacityError";
 }
 
 GameError::GameError(const char* message)
     : Error(message) {}
 
-const char* GameError::getType() const noexcept {
+const char* GameError::getType() const {
     return "GameError";
 }
 
@@ -73,7 +75,7 @@ const char* InvalidActionError::getAction() const {
     return action_;
 }
 
-const char* InvalidActionError::getType() const noexcept {
+const char* InvalidActionError::getType() const {
     return "InvalidActionError";
 }
 
@@ -84,7 +86,7 @@ int InvalidBetError::getAmount() const {
     return amount_;
 }
 
-const char* InvalidBetError::getType() const noexcept {
+const char* InvalidBetError::getType() const {
     return "InvalidBetError";
 }
 
@@ -92,14 +94,14 @@ ConfigurationError::ConfigurationError(const char* message)
     : Error(message) 
 {}
 
-const char* ConfigurationError::getType() const noexcept {
+const char* ConfigurationError::getType() const {
     return "ConfigurationError";
 }
 
 EvaluationError::EvaluationError(const char* message)
     : Error(message) {}
 
-const char* EvaluationError::getType() const noexcept {
+const char* EvaluationError::getType() const {
     return "EvaluationError";
 }
 
@@ -107,20 +109,18 @@ DeckEmptyError::DeckEmptyError()
     : Error("Deck is empty") 
 {}
 
-const char* DeckEmptyError::getType() const noexcept {
+const char* DeckEmptyError::getType() const {
     return "DeckEmptyError";
 }
 
 InvalidStateError::InvalidStateError(const char* message)
     : Error(message) {}
 
-const char* InvalidStateError::getType() const noexcept {
+const char* InvalidStateError::getType() const {
     return "InvalidStateError";
 }
 
-
-
-// ---------------------- Array & RandomGeneraator ---------------
+// ------------------ Array & RandomGeneraator ---------------
 
 RandomGenerator::RandomGenerator(unsigned int seed)
     : generator_(seed)
@@ -143,3 +143,7 @@ double RandomGenerator::nextDouble() {
     std::uniform_real_distribution<double> dist(0.0, 1.0);
     return dist(generator_);
 }
+
+
+// ... Misha's part ...
+
