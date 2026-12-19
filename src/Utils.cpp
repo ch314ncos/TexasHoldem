@@ -147,3 +147,60 @@ double RandomGenerator::nextDouble() {
 
 // ... Misha's part ...
 
+bool Card::operator==(const Card& other) const {
+    if (other.suit_ == this->suit_ && other.rank_ == this->rank_) {
+        return true;
+    }
+    else {
+        return false;
+    }   
+}
+bool Card::operator!=(const Card& other) const {
+    return (other.suit_ != this->suit_ || other.rank_ != this->rank_);
+}
+
+Deck::Deck() {
+    reset();
+}
+
+void Deck::reset() {
+    cards_.clear();
+    for (int s = 0;s < PokerConstants::SUIT_COUNT;s++) {
+        for (int r = PokerConstants::MIN_RANK;r <= PokerConstants::MAX_RANK;r++) {
+            Suit suit = static_cast<Suit>(s);
+            Rank rank = static_cast<Rank>(r);
+            Card card();
+            card.rank_ = rank;
+            card.suit_ = suit;
+
+            cards_.pushBack(card);
+               
+        }
+    }
+}
+int Deck::remaining() const {
+    return this->cards_.size();
+}
+
+bool Deck::empty() const {
+    return this->remaining() == 0;
+}
+
+Card Deck::draw() {
+    if (empty()) {
+        throw DeckEmptyError();
+    }
+    else {
+        Card card = cards_[remaining() - 1];
+        cards_.popBack();
+        return card;
+    }
+}
+
+void Deck::burn() {
+    draw();//но ничего не возвращаем
+}
+
+void Deck::shuffle(RandomGenerator& rng) {
+
+}

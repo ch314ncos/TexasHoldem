@@ -180,6 +180,67 @@ public:
 
 // ... Misha ...
 
-class Card {};
+namespace PokerConstants {
+    constexpr int DECK_SIZE = 52;
+    constexpr int SUIT_COUNT = 4;
+    constexpr int MIN_RANK = 2;
+    constexpr int MAX_RANK = 14;
 
+    constexpr int RANK_ARRAY_SIZE = MAX_RANK + 1;
+
+    constexpr int POCKET_CARDS = 2;//личные карты игрокаъ
+    constexpr int BOARD_CARDS = 5;//на столе
+    constexpr int COMBINATION_SIZE = 5;
+    constexpr int SEVEN_CARD_COUNT = POCKET_CARDS + BOARD_CARDS;//макс количество карт доступных для комбианции
+
+    constexpr int MAX_TIE_BREAKERS = 5;//макс число значений для сравнения комбинаций одного типа
+}
+
+enum class Suit {
+    Clubs,
+    Diamonds,
+    Hearts,
+    Spades
+};
+
+enum class Rank {
+    Two = PokerConstants::MIN_RANK,
+    Three,
+    Four,
+    Five,
+    Six,
+    Seven,
+    Eight,
+    Nine,
+    Ten,
+    Jack,
+    Queen,
+    King,
+    Ace
+};
+
+
+//class Card {};
+struct Card {
+    Suit suit_ = Suit::Clubs;
+    Rank rank_ = Rank::Two;
+
+    bool operator==(const Card& other) const;
+    bool operator!=(const Card& other) const;
+};
+
+class Deck {
+private:
+    Array<Card, PokerConstants::DECK_SIZE> cards_;
+
+public :
+    Deck();
+    void  reset();
+    void shuffle(RandomGenerator& rng);
+    Card draw();//достает верхунюю карту из колоды
+    void burn();//убирает верхнюю карту
+
+    int remaining() const;//оставшиеся в колоде
+    bool empty() const;
+};
 
