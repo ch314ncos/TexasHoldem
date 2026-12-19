@@ -32,8 +32,8 @@ public:
     Action(const Action&) = default;
     Action& operator=(const Action&) = default;
 
-    ActionType getType() const;
-    int getAmount() const; 
+    ActionType getType() const { return type_; }
+    int getAmount() const { return amount_; }
     
     static const char* typeToString(ActionType type);
 };
@@ -48,9 +48,9 @@ class LegalActions {
 
 public:
     LegalActions();
-    int getCallAmount() const;
-    int getMinRaiseTo() const;
-    int getMaxRaiseTo() const;
+    int getCallAmount() const { return callAmount_; }
+    int getMinRaiseTo() const { return minRaiseTo_; }
+    int getMaxRaiseTo() const { return maxRaiseTo_; }
     bool operator[](ActionType type) const;
 };
 
@@ -79,13 +79,13 @@ public:
 
     virtual Action step(const GameTable& table, const LegalActions& legalActions, RandomGenerator& rng) = 0;
 
-    int getId() const;
-    const char* getName() const;
-    int getChips() const;
-    int getRoundBet() const;
-    int getTotalBet() const;
-    PlayerStatus getStatus() const;
-    const Array<Card, 2>& getPocketCards() const;
+    int getId() const { return id_; }
+    const char* getName() const { return name_; }
+    int getChips() const { return chips_; }
+    int getRoundBet() const { return roundBet_; }
+    int getTotalBet() const { return totalBet_; }
+    PlayerStatus getStatus() const { return status_; }
+    const Array<Card, 2>& getPocketCards() const { return pocketCards_; }
 
     void prepareHand();
     void receiveCard(const Card& card);
