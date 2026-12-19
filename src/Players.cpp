@@ -9,9 +9,6 @@ Action::Action(ActionType type, int amount)
     : type_(type), amount_(amount)
 {}
 
-ActionType Action::getType() const { return type_; }
-int Action::getAmount() const { return amount_; }
-
 const char* Action::typeToString(ActionType type) {
     switch (type) {
         case ActionType::Fold:      return "Fold";
@@ -29,10 +26,6 @@ LegalActions::LegalActions()
     : available_{}, callAmount_(0), minRaiseTo_(0), maxRaiseTo_(0)
 {}
 
-int LegalActions::getCallAmount() const { return callAmount_; }
-int LegalActions::getMinRaiseTo() const { return minRaiseTo_; }
-int LegalActions::getMaxRaiseTo() const { return maxRaiseTo_; }
-
 bool LegalActions::operator[](ActionType type) const {
     int idx = static_cast<int>(type);
     int size = static_cast<int>(ActionType::Count);
@@ -46,16 +39,10 @@ bool LegalActions::operator[](ActionType type) const {
 Player::Player(int id, const char* name, int chips) 
     : id_(id), chips_(chips), roundBet_(0), totalBet_(0), status_(PlayerStatus::Active), pocketCards_{}
 {
+    if (chips < 0)
+        throw InvalidStateError("Initial chips cannot be negative");
     snprintf(name_, sizeof(name_), "%s", name);
 }
-
-int Player::getId() const { return id_; }
-const char* Player::getName() const { return name_; }
-int Player::getChips() const { return chips_; }
-int Player::getRoundBet() const { return roundBet_; }
-int Player::getTotalBet() const { return totalBet_; }
-PlayerStatus Player::getStatus() const { return status_; }
-const Array<Card, 2>& Player::getPocketCards() const { return pocketCards_; }
 
 void Player::prepareHand() {
     if (status_ != PlayerStatus::Eliminated)
@@ -65,8 +52,14 @@ void Player::prepareHand() {
     pocketCards_.clear();
 }
 
-void Player::receiveCard(const Card& card) { pocketCards_.pushBack(card); }
+void Player::receiveCard(const Card& card) {
+    if (status_ == PlayerStatus::Eliminated)
+        throw InvalidStateError("Eliminated player cannot receive cards"); 
+    pocketCards_.pushBack(card); 
+}
 void Player::commitChips(int amount) {
+    if (status_ == PlayerStatus::Eliminated)
+        throw InvalidStateError("Eliminated player cannot commit chips");
     if (amount <= 0 || amount > chips_) 
         throw InvalidStateError("Invalid chip commit amount");
     chips_ -= amount;
@@ -76,9 +69,15 @@ void Player::commitChips(int amount) {
         status_ = PlayerStatus::AllIn;
 }
 void Player::resetRoundBet() { roundBet_ = 0; }
-void Player::fold() { status_ = PlayerStatus::Folded; }
+void Player::fold() { 
+    if (status_ == PlayerStatus::Eliminated)
+        throw InvalidStateError("Eliminated player cannot fold");
+    status_ = PlayerStatus::Folded; 
+}
 
 void Player::settleHand(int payout) {
+    if (payout < 0)
+        throw InvalidStateError("Payout cannot be negative");
     prepareHand();
     if (status_ != PlayerStatus::Eliminated) 
         chips_ += payout;
@@ -91,16 +90,14 @@ HumanPlayer::HumanPlayer(int id, const char* name, int chips)
 {}
 
 void HumanPlayer::submitAction(const Action& action) {
-    if (pendingAction_.getType() != ActionType::None) {
+    if (pendingAction_.getType() != ActionType::None) 
         throw InvalidStateError("Pending action already exists");
-    }
     pendingAction_ = action;
 }
 
 Action HumanPlayer::step(const GameTable& table, const LegalActions& legalActions, RandomGenerator& rng) {
-    if (pendingAction_.getType() == ActionType::None) {
+    if (pendingAction_.getType() == ActionType::None) 
         throw InvalidStateError("No pending action submitted");
-    }
     Action action = pendingAction_;
     pendingAction_ = Action(ActionType::None, 0);
     return action;
@@ -108,7 +105,10 @@ Action HumanPlayer::step(const GameTable& table, const LegalActions& legalAction
 
 BotPlayer::BotPlayer(int id, const char* name, int chips, BotStrategy* strategy)
     : Player(id, name, chips), strategy_(strategy)
-{}
+{
+    if (strategy_ == nullptr) 
+        throw InvalidStateError("Bot strategy cannot be null");
+}
 
 BotPlayer::~BotPlayer() { delete strategy_; }
 
@@ -117,6 +117,8 @@ Action BotPlayer::step(const GameTable& table, const LegalActions& legalActions,
 }
 
 void BotPlayer::setStrategy(BotStrategy* strategy) {
+    if (strategy_ == nullptr) 
+        throw InvalidStateError("Bot strategy is null");
     if (strategy_ != strategy) {
         delete strategy_;
         strategy_ = strategy;
