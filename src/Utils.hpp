@@ -19,14 +19,14 @@ public:
     Error(const Error&) noexcept = default;
     Error& operator=(const Error&) noexcept = default;
 
-    const char* what() const noexcept override;
+    const char* what() const noexcept override { return message_; };
     virtual const char* getType() const = 0;
 };
 
 class ContainerError : public Error {
 public:
     explicit ContainerError(const char* message);
-    const char* getType() const override;
+    const char* getType() const override { return "ContainerError"; }
 };
 
 class IndexError : public ContainerError {
@@ -35,9 +35,9 @@ class IndexError : public ContainerError {
 
 public:
     IndexError(int index, int size);
-    int getIndex() const;
-    int getSize() const;
-    const char* getType() const override;
+    int getIndex() const { return index_; } 
+    int getSize() const { return size_; }
+    const char* getType() const override { return "IndexError"; }
 };
 
 class CapacityError : public ContainerError {
@@ -45,25 +45,25 @@ class CapacityError : public ContainerError {
 
 public:
     explicit CapacityError(int capacity);
-    int getCapacity() const;
-    const char* getType() const override;
+    int getCapacity() const { return capacity_; }
+    const char* getType() const override { return "CapacityError"; }
 };
 
 class GameError : public Error {
 public:
     explicit GameError(const char* message);
-    const char* getType() const override;
+    const char* getType() const override { return "GameError"; }
 };
 
 class InvalidActionError : public GameError {
     int playerId_;
-    const char* action_;
+    char action_[32];
 
 public:
     InvalidActionError(int playerId, const char* action, const char* message);
-    int getPlayerId() const;
-    const char* getAction() const;
-    const char* getType() const override;
+    int getPlayerId() const { return playerId_; }
+    const char* getAction() const { return action_; }  
+    const char* getType() const override { return "InvalidActionError"; }
 };
 
 class InvalidBetError : public InvalidActionError {
@@ -71,32 +71,32 @@ class InvalidBetError : public InvalidActionError {
 
 public:
     InvalidBetError(int playerId, const char* action, int amount, const char* message);
-    int getAmount() const;
-    const char* getType() const override;
+    int getAmount() const { return amount_; }
+    const char* getType() const override { return "InvalidBetError"; }
 };
 
 class ConfigurationError : public Error {
 public:
     explicit ConfigurationError(const char* message);
-    const char* getType() const override;
+    const char* getType() const override { return "ConfigurationError"; }
 };
 
 class EvaluationError : public Error {
 public:
     explicit EvaluationError(const char* message);
-    const char* getType() const override;
+    const char* getType() const override { return "EvaluationError"; } 
 };
 
 class DeckEmptyError : public Error {
 public:
     DeckEmptyError();
-    const char* getType() const override;
+    const char* getType() const override { return "DeckEmptyError"; }
 };
 
 class InvalidStateError : public Error {
 public:
     explicit InvalidStateError(const char* message);
-    const char* getType() const override;
+    const char* getType() const override { return "InvalidStateError"; }
 };
 
 // --------------- Array & RandomGenerator ---------------

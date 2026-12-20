@@ -1,5 +1,5 @@
 #include "Utils.hpp"
-#include <cstring>
+#include <cstdio>
 
 
 // ... Sasha's part ...
@@ -7,23 +7,13 @@
 // ------------------ Exceptions ----------------------
 
 Error::Error(const char* message) : message_{} {
-    if (message) {
-        std::strncpy(message_, message, sizeof(message_) - 1);
-        message_[sizeof(message_) - 1] = '\0';
-    }
-}
-
-const char* Error::what() const noexcept {
-    return message_;
+    if (message) 
+        std::snprintf(message_, sizeof(message_), "%s", message);
 }
 
 ContainerError::ContainerError(const char* message)
     : Error(message) 
 {}
-
-const char* ContainerError::getType() const {
-    return "ContainerError";
-}
 
 IndexError::IndexError(int index, int size)
     : ContainerError("Index out of bounds"), // think of using lambda-function to pass formatted string
@@ -31,94 +21,37 @@ IndexError::IndexError(int index, int size)
       size_(size) 
 {}
 
-int IndexError::getIndex() const {
-    return index_;
-}
-
-int IndexError::getSize() const {
-    return size_;
-}
-
-const char* IndexError::getType() const {
-    return "IndexError";
-}
-
 CapacityError::CapacityError(int capacity)
     : ContainerError("Container capacity exceeded"), // same IndexError
       capacity_(capacity) 
 {}
 
-int CapacityError::getCapacity() const {
-    return capacity_;
-}
-
-const char* CapacityError::getType() const {
-    return "CapacityError";
-}
-
 GameError::GameError(const char* message)
     : Error(message) {}
 
-const char* GameError::getType() const {
-    return "GameError";
-}
-
 InvalidActionError::InvalidActionError(int playerId, const char* action, const char* message)
-    : GameError(message), playerId_(playerId), action_(action) 
-{}
-
-int InvalidActionError::getPlayerId() const {
-    return playerId_;
-}
-
-const char* InvalidActionError::getAction() const {
-    return action_;
-}
-
-const char* InvalidActionError::getType() const {
-    return "InvalidActionError";
+    : GameError(message), playerId_(playerId), action_{} 
+{
+    if (action != nullptr) 
+        std::snprintf(action_, sizeof(action_), "%s", action);
 }
 
 InvalidBetError::InvalidBetError(int playerId, const char* action, int amount, const char* message)
     : InvalidActionError(playerId, action, message), amount_(amount) {}
 
-int InvalidBetError::getAmount() const {
-    return amount_;
-}
-
-const char* InvalidBetError::getType() const {
-    return "InvalidBetError";
-}
-
 ConfigurationError::ConfigurationError(const char* message)
     : Error(message) 
 {}
 
-const char* ConfigurationError::getType() const {
-    return "ConfigurationError";
-}
-
 EvaluationError::EvaluationError(const char* message)
     : Error(message) {}
-
-const char* EvaluationError::getType() const {
-    return "EvaluationError";
-}
 
 DeckEmptyError::DeckEmptyError()
     : Error("Deck is empty") 
 {}
 
-const char* DeckEmptyError::getType() const {
-    return "DeckEmptyError";
-}
-
 InvalidStateError::InvalidStateError(const char* message)
     : Error(message) {}
-
-const char* InvalidStateError::getType() const {
-    return "InvalidStateError";
-}
 
 // ------------------ Array & RandomGeneraator ---------------
 
@@ -135,6 +68,8 @@ unsigned int RandomGenerator::next() {
 }
 
 int RandomGenerator::nextInt(int min, int max) {
+    if (min > max) 
+        throw InvalidStateError("nextInt: min cannot be greater than max");
     std::uniform_int_distribution<int> dist(min, max);
     return dist(generator_);
 }
