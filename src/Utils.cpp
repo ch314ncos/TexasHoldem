@@ -97,6 +97,7 @@ bool Card::operator!=(const Card& other) const {
 Deck::Deck() {
     reset();
 }
+Deck::Deck(const Array<Card, PokerConstants::DECK_SIZE>& cards) : cards_(cards){}
 
 void Deck::reset() {
     cards_.clear();
