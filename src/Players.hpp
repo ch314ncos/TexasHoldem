@@ -28,6 +28,7 @@ class Action {
     int amount_;
 
 public:
+    Action();
     Action(ActionType type, int amount);
     Action(const Action&) = default;
     Action& operator=(const Action&) = default;
@@ -116,6 +117,34 @@ public:
     const char* getStrategyName() const;
 };
 
+// ------------------ Bot Strategies ----------------------
+
+enum class StrategyType {
+    RandomStrategy,
+    TightStrategy,
+    AggressiveStrategy,
+    MonteCarloStrategy
+};
+
+class BotStrategy {
+protected:
+    BotStrategy() = default;
+public:
+    virtual ~BotStrategy() = default;
+    virtual Action decide(const Player& player, const GameTable& table, 
+            const LegalActions& legalActions, RandomGenerator& rng) = 0;
+    virtual const char* getName() const = 0;
+};
+
+class MonteCarloStrategy : public BotStrategy {
+    int simulationCount_;
+public:
+    MonteCarloStrategy(int simulationCount = 10000);
+    Action decide(const Player& player, const GameTable& table, 
+            const LegalActions& legalActions, RandomGenerator& rng) override;
+    const char* getName() const override { return "MonteCarlo"; }
+    ~MonteCarloStrategy() override = default;
+};
 
 // ... Misha's part ...
 

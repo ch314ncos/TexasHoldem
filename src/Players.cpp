@@ -1,9 +1,15 @@
 // #include "Utils.hpp"
 #include "Players.hpp"
+#include "GameEngine.hpp"
+
 
 // ... Sasha's part ...
 
 // ----------------------------- Player -----------------------------
+
+Action::Action()
+    : type_(ActionType::None), amount_(0)
+{}
 
 Action::Action(ActionType type, int amount)
     : type_(type), amount_(amount)
@@ -41,6 +47,8 @@ Player::Player(int id, const char* name, int chips)
 {
     if (chips < 0)
         throw InvalidStateError("Initial chips cannot be negative");
+    if (name == nullptr) 
+        throw InvalidStateError("Player name cannot be null");
     snprintf(name_, sizeof(name_), "%s", name);
 }
 
@@ -126,3 +134,129 @@ void BotPlayer::setStrategy(BotStrategy* strategy) {
 }
 
 const char* BotPlayer::getStrategyName() const { return strategy_->getName(); }
+
+
+MonteCarloStrategy::MonteCarloStrategy(int simulationCount) 
+    : BotStrategy(), simulationCount_(simulationCount)
+{
+    if (simulationCount_ <= 0) 
+        throw InvalidStateError("Simulation count must be positive");
+}
+
+Action MonteCarloStrategy::decide(const Player& player, 
+    const GameTable& table, const LegalActions& legalActions, 
+    RandomGenerator& rng) 
+{
+    const Array<Card, PokerConstants::POCKET_CARDS> myCards = player.getPocketCards();
+    const Array<Card, PokerConstants::BOARD_CARDS> community = table.getCommunityCards();   
+
+    // count active or allin
+    int opponents = 0;
+    int playerCount = table.getPlayerCount();
+    for (int i=0; i < playerCount; ++i) {
+        const Player* p = table.getPlayer(i);
+        if (p->getId() != player.getId()  && 
+            (p->getStatus() == PlayerStatus::Active || p->getStatus() == PlayerStatus::AllIn))
+            ++opponents;  
+    }
+    
+    // strange situation, we have to win immediately, so my be do all in, so all will comeback anyway
+    if (opponents == 0) {
+        if (legalActions[ActionType::Check]) 
+            return Action(ActionType::Check, 0);
+        if (legalActions[ActionType::Call])  
+            return Action(ActionType::Call, legalActions.getCallAmount());
+        return Action(ActionType::Fold, 0);
+    }
+
+    // build deck excluding myCards
+    Array<Card, PokerConstants::DECK_SIZE> baseCards;
+    for (int s = static_cast<int>(Suit::Clubs); s < PokerConstants::SUIT_COUNT; ++s) {
+        for (int r = PokerConstants::MIN_RANK; r <= PokerConstants::MAX_RANK; ++r) {
+            Card c = {static_cast<Suit>(s), static_cast<Rank>(r)};
+            bool used = false;
+
+            for (int i = 0; i < myCards.size() && !used; ++i) 
+                used = (myCards[i] == c);
+            for (int i = 0; i < community.size() && !used; ++i) 
+                used = (community[i] == c);
+            
+
+            if (!used) baseCards.pushBack(c);
+        } 
+    }
+
+    Deck baseDeck(baseCards);
+    HandEvaluator evaluator;
+
+    // simulations
+    double score = 0.0;
+    int missingCommunity = PokerConstants::BOARD_CARDS - community.size();
+
+    for (int sim = 0; sim < simulationCount_; ++sim) {
+        Deck simDeck = baseDeck;
+        simDeck.shuffle(rng);
+  
+        Array<Card, PokerConstants::BOARD_CARDS> fullBoard = community;
+        for (int i = 0; i < missingCommunity; ++i) 
+            fullBoard.pushBack(simDeck.draw());
+        
+        HandRank myRank = evaluator.evaluate(myCards, fullBoard);
+
+        bool lost = false;
+        int ties = 0;
+        
+        for (int opp = 0; opp < opponents && !lost; ++opp) {
+            Array<Card, 2> oppCards;
+            oppCards.pushBack(simDeck.draw());
+            oppCards.pushBack(simDeck.draw());
+
+            HandRank oppRank = evaluator.evaluate(oppCards, fullBoard);
+            if (oppRank > myRank) 
+                lost = true;
+            else if (oppRank == myRank) 
+                ++ties;
+        }
+
+        if (!lost) 
+            score += 1.0 / (ties + 1);
+    }
+
+    double equity = score / simulationCount_;
+    int callAmount = legalActions.getCallAmount();
+
+    Action a;
+
+    double equity_aggr_threshold = 0.7;
+    double equity_tight_threshold = 0.4;
+
+    if (equity >= equity_aggr_threshold) {
+        if (legalActions[ActionType::Raise]) {
+            int target = (legalActions.getMinRaiseTo() + legalActions.getMaxRaiseTo()) / 2;
+            a = Action(ActionType::Raise, target);
+        }
+        else if (legalActions[ActionType::Bet]) 
+            a = Action(ActionType::Bet, legalActions.getMinRaiseTo());
+        else if (legalActions[ActionType::AllIn]) 
+            a =  Action(ActionType::AllIn, player.getChips());
+        else if (legalActions[ActionType::Call]) 
+            a = Action(ActionType::Call, callAmount);
+        else 
+            a = Action(ActionType::Check, 0);
+    }
+    else if (equity >= equity_tight_threshold) {
+        if (legalActions[ActionType::Check]) 
+            a = Action(ActionType::Check, 0);
+        else if (legalActions[ActionType::Call]) 
+            a = Action(ActionType::Call, callAmount);
+        else 
+            a = Action(ActionType::Fold, 0);
+    }
+    else if (legalActions[ActionType::Check]) 
+        a = Action(ActionType::Check, 0);
+    else 
+        a = Action(ActionType::Fold, 0);
+
+    return a;
+}
+
