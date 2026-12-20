@@ -235,6 +235,7 @@ private:
 
 public :
     Deck();
+    explicit Deck(const Array<Card, PokerConstants::DECK_SIZE>& cards);//коснтруктор для Монте-Карло
     void  reset();
     void shuffle(RandomGenerator& rng);
     Card draw();//достает верхунюю карту из колоды
