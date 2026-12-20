@@ -244,3 +244,40 @@ public :
     bool empty() const;
 };
 
+enum class HandCategory {
+    HighCard,
+    OnePair,
+    TwoPair,
+    ThreeOfAKind,
+    Straight,
+    Flush,
+    FullHouse,
+    FourOfAKind,//каре
+    StraightFlush,
+    RoyalFlush
+};
+
+class HandRank {
+private:
+    HandCategory category_;
+    int tieBreakers_[PokerConstants::MAX_TIE_BREAKERS];//хранит доп критерии оценивания,
+                                                       //например достоинство пары, первый...третий кикер и тд
+public:
+    HandRank();
+    HandRank(HandCategory category, const int* tieBreakers);
+    HandCategory getCategory() const;
+    int getTieBreaker(int index) const;
+
+    int compare(const HandRank&other) const;
+    bool operator==(const HandRank& other) const;
+    bool operator>(const HandRank& other) const;
+    bool operator<(const HandRank& other) const;
+};
+
+class HandEvaluator {
+public:
+    HandEvaluator();
+    HandRank evaluateFive(const Array<Card, PokerConstants::COMBINATION_SIZE>& cards) const;//берет личные и те, что на столе, проверяет число и передает дальше
+    HandRank evaluateBest(const Array<Card, PokerConstants::SEVEN_CARD_COUNT>& cards) const;//выбирает лучшую пятикарточную комбинацию из 5–7 доступных
+    HandRank evaluate(const Array<Card, PokerConstants::POCKET_CARDS>& pocket, const Array<Card, PokerConstants::BOARD_CARDS>& board) const;//проверяет, что ровно две личные карты и всего доступно минимум пять 
+};
