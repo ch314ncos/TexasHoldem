@@ -1,6 +1,7 @@
 // #include "Utils.hpp"
 #include "Players.hpp"
 #include "GameEngine.hpp"
+#include <cstdio>
 
 
 // ... Sasha's part ...
@@ -258,5 +259,142 @@ Action MonteCarloStrategy::decide(const Player& player,
         a = Action(ActionType::Fold, 0);
 
     return a;
+}
+
+// ... Misha's part ...
+
+namespace {
+    enum class Strength {
+        Weak,
+        Medium,
+        Strong
+    };
+
+    Strength handStrength(const Player& player, const GameTable& table) {
+        const auto& pocket = player.getPocketCards();
+        const auto& board = table.getCommunityCards();
+        if (pocket.size() != PokerConstants::POCKET_CARDS) {
+            throw InvalidStateError("Expected two pocket cards");
+        }
+
+        // Префлоп
+        if (board.size() == 0) {
+            Rank a = pocket[0].rank_;
+            Rank b = pocket[1].rank_;
+            bool pair = a == b;
+            bool high = a >= Rank::Ten && b >= Rank::Ten;
+            if ((pair && a >= Rank::Ten) ||
+                (high && (a == Rank::Ace || b == Rank::Ace))) {
+                return Strength::Strong;
+            }
+
+            if (pair || high || a == Rank::Ace || b == Rank::Ace) {
+                return Strength::Medium;
+            }
+            return Strength::Weak;
+        }
+
+        // Флоп, терн и ривер
+        HandEvaluator evaluator;
+        HandCategory category = evaluator.evaluate(pocket, board).getCategory();
+        if (category >= HandCategory::TwoPair) {
+            return Strength::Strong;
+        }
+        if (category == HandCategory::OnePair) {
+            return Strength::Medium;
+        }
+        return Strength::Weak;
+    }
+
+    //сумма для выбранного действия
+    Action makeAction(ActionType type, const Player& player,
+        const LegalActions& legal) {
+        int amount = 0;
+        if (type == ActionType::Call) {
+            amount = legal.getCallAmount();
+        }
+        else if (type == ActionType::Bet || type == ActionType::Raise) {
+            amount = legal.getMinRaiseTo();
+        }
+        else if (type == ActionType::AllIn) {
+            amount = player.getChips();
+        }
+        return Action(type, amount);
+    }
+
+    Action chooseAction(const Player& player, const LegalActions& legal,
+        bool attack, bool canCall) {
+        using T = ActionType;
+        if (attack && legal[T::Raise]) {
+            return makeAction(T::Raise, player, legal);
+        }
+        if (attack && legal[T::Bet]) {
+            return makeAction(T::Bet, player, legal);
+        }
+        if (legal[T::Check]) {
+            return makeAction(T::Check, player, legal);
+        }
+        if (canCall && legal[T::Call]) {
+            return makeAction(T::Call, player, legal);
+        }
+        //если предпочтительные недоступны
+        const T fallback[] = {
+            T::Fold, T::Call, T::Bet, T::Raise, T::AllIn
+        };
+        for (T type : fallback) {
+            if (legal[type]) {
+                return makeAction(type, player, legal);
+            }
+        }
+        throw InvalidStateError("No legal actions");
+    }
+}
+
+
+Action RandomStrategy::decide(const Player& player,
+    const GameTable&, const LegalActions& legal,
+    RandomGenerator& rng) {
+    constexpr int count = static_cast<int>(ActionType::Count);
+    Array<ActionType, count> options;
+    for (int i = 0; i < count; i++) {
+        ActionType type = static_cast<ActionType>(i);
+        if (legal[type]) {
+            options.pushBack(type);
+        }
+    }
+    if (options.size() == 0) {
+        throw InvalidStateError("No legal actions");
+    }
+    //случайно одно из них
+    int index = rng.nextInt(0, options.size() - 1);
+    ActionType type = options[index];
+    return makeAction(type, player, legal);
+}
+
+Action TightStrategy::decide(const Player& player,
+    const GameTable& table, const LegalActions& legal,
+    RandomGenerator&) {
+    Strength strength = handStrength(player, table);
+    bool strong = strength == Strength::Strong;
+
+    //небольшая ставка -до 10% оставшихся фишек
+    bool cheapCall = legal.getCallAmount() <= player.getChips() / 10;
+    bool canCall = strong ||
+        (strength == Strength::Medium && cheapCall);
+    return chooseAction(player, legal, strong, canCall);
+}
+
+
+Action AggressiveStrategy::decide(const Player& player,
+    const GameTable& table, const LegalActions& legal,
+    RandomGenerator& rng) {
+    Strength strength = handStrength(player, table);
+    //на слабой руке блефуем 25%
+    bool attack = strength != Strength::Weak ||
+        rng.nextDouble() < 0.25;
+    //со слабой рукой можно принять небольшую ставку
+    bool canCall = strength != Strength::Weak ||
+        legal.getCallAmount() <= player.getChips() / 5;
+    return chooseAction(player, legal, attack, canCall);
 }
 

@@ -148,3 +148,29 @@ public:
 
 // ... Misha's part ...
 
+class RandomStrategy : public BotStrategy {
+public:
+    RandomStrategy() = default;
+    Action decide(const Player& player, const GameTable& table, 
+        const LegalActions& legalActions, RandomGenerator& rng) override;
+    const char* getName() const override { return "Random"; }
+    ~RandomStrategy() override = default;
+};
+
+class TightStrategy : public BotStrategy {
+public:
+    TightStrategy() = default;
+    Action decide(const Player& player, const GameTable& table,
+        const LegalActions& legalActions, RandomGenerator& rng) override;
+    const char* getName() const override { return "Tight"; }
+    ~TightStrategy() override = default;
+};
+
+class AggressiveStrategy : public BotStrategy {
+public:
+    AggressiveStrategy() = default;
+    Action decide(const Player& player, const GameTable& table,
+        const LegalActions& legalActions, RandomGenerator& rng) override;
+    const char* getName() const override { return "Aggressive"; }
+    ~AggressiveStrategy() override = default;
+};
