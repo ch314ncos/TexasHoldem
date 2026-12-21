@@ -126,7 +126,7 @@ Action BotPlayer::step(const GameTable& table, const LegalActions& legalActions,
 }
 
 void BotPlayer::setStrategy(BotStrategy* strategy) {
-    if (strategy_ == nullptr) 
+    if (strategy == nullptr) 
         throw InvalidStateError("Bot strategy is null");
     if (strategy_ != strategy) {
         delete strategy_;
@@ -151,15 +151,9 @@ Action MonteCarloStrategy::decide(const Player& player,
     const Array<Card, PokerConstants::POCKET_CARDS> myCards = player.getPocketCards();
     const Array<Card, PokerConstants::BOARD_CARDS> community = table.getCommunityCards();   
 
-    // count active or allin
-    int opponents = 0;
-    int playerCount = table.getPlayerCount();
-    for (int i=0; i < playerCount; ++i) {
-        const Player* p = table.getPlayer(i);
-        if (p->getId() != player.getId()  && 
-            (p->getStatus() == PlayerStatus::Active || p->getStatus() == PlayerStatus::AllIn))
-            ++opponents;  
-    }
+    int inHand = table.countInHandPlayers();
+    int selfInHand = (player.getStatus() == PlayerStatus::Active || player.getStatus() == PlayerStatus::AllIn) ? 1 : 0;
+    int opponents = inHand - selfInHand;
     
     // strange situation, we have to win immediately, so my be do all in, so all will comeback anyway
     if (opponents == 0) {
