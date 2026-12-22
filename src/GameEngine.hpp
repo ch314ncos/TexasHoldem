@@ -60,9 +60,13 @@ public:
     void addPlayer(Player* player);
     Player* getPlayer(int index);
     const Player* getPlayer(int index) const;
+
     int getNextPlayerIndex(int index) const;
     int getNextNonEliminatedIndex(int index) const;
     int getNextActivePlayerIndex(int index) const;
+    int countNonEliminatedPlayers() const;
+    int countActivePlayers() const;
+    int countInHandPlayers() const;
 
     int getPlayerCount() const { return players_.size(); }
     const Array<Card, PokerConstants::BOARD_CARDS>& getCommunityCards() const { return communityCards_; }
@@ -96,3 +100,59 @@ public:
     void applyAction(const Action& action);
     bool isFinished() const;
 };
+
+
+class PotManager {
+    GameTable& table_;
+    const HandEvaluator& evaluator_;
+
+public:
+    explicit PotManager(GameTable& table, const HandEvaluator& evaluator);
+    ~PotManager() = default;
+
+    PotManager(const PotManager&) = delete;
+    PotManager& operator=(const PotManager&) = delete;
+
+    int getTotalPot() const;
+    void distributePots();
+};
+
+class GameEngine {
+    GameConfig config_;
+    RandomGenerator rng_;
+    GameTable table_;
+    HandEvaluator evaluator_;
+    BettingRound bettingRound_;
+    PotManager potManager_;
+    GameStage stage_;
+    int currentBigBlind_;
+    int completedHands_;
+    bool paused_;
+
+    void advanceToNextStage();
+    void beginNextHand();
+
+public:
+    explicit GameEngine(const GameConfig& config);
+    ~GameEngine() = default;
+
+    GameEngine(const GameEngine&) = delete;
+    GameEngine& operator=(const GameEngine&) = delete;
+
+    void startGame();
+    Action makeStep();
+    void submitHumanAction(const Action& action);
+    void setBotStrategy(int playerIndex, StrategyType type);
+    void pauseGame();
+    void resumeGame();
+
+    const GameTable& getTable() const { return table_; }
+    const BettingRound& getBettingRound() const { return bettingRound_; }
+    const PotManager& getPotManager() const { return potManager_; }
+    GameStage getStage() const { return stage_; }
+    int getCurrentBigBlind() const { return currentBigBlind_; }
+    int getCompletedHands() const { return completedHands_; }
+    bool isPaused() const { return paused_; }
+    const GameConfig& getConfig() const { return config_; }
+};
+

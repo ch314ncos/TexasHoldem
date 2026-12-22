@@ -1,4 +1,7 @@
 #include "GameEngine.hpp"
+#include <algorithm>
+
+//  ------------ GameConfig ------------
 
 GameConfig::GameConfig() 
     : botCount_(1), initialChips_(1000), initialBigBlind_(20), 
@@ -26,6 +29,8 @@ GameConfig::GameConfig(int botCount, int initialChips, int bigBlind,
     if (turnTime <= 0)
         throw ConfigurationError("Turn time must be positive");
 }
+
+// ------------ GameTable --------------
 
 GameTable::GameTable()
     : players_{}, deck_{}, communityCards_{}, dealerIndex_(-1)
@@ -79,15 +84,43 @@ int GameTable::getNextActivePlayerIndex(int index) const {
     return nextIndex;
 }
 
+int GameTable::countNonEliminatedPlayers() const {
+    int count = 0;
+    int playerCount = getPlayerCount();
+    for (int i = 0; i < playerCount; ++i) {
+        if (players_[i]->getStatus() != PlayerStatus::Eliminated)
+            ++count;
+    }
+    return count;
+}
+
+int GameTable::countActivePlayers() const {
+    int count = 0;
+    int playerCount = getPlayerCount();
+    for (int i = 0; i < playerCount; ++i) {
+        if (players_[i]->getStatus() == PlayerStatus::Active)
+            ++count;
+    }
+    return count;
+}
+
+int GameTable::countInHandPlayers() const {
+    int count = 0;
+    int playerCount = getPlayerCount();
+    for (int i = 0; i < playerCount; ++i) {
+        PlayerStatus status = players_[i]->getStatus();
+        if (status == PlayerStatus::Active || status == PlayerStatus::AllIn)
+            ++count;
+    }
+    return count;
+}
+
 
 void GameTable::prepareHand(RandomGenerator& rng) {
     int playerCount = getPlayerCount();
-    int activePlayers = 0;
-    for (int i = 0; i < playerCount; ++i) {
-        if (players_[i]->getStatus() != PlayerStatus::Eliminated) 
-            ++activePlayers;
-    }
-    if (activePlayers < 2)
+
+    int nonEliminatedCount = countNonEliminatedPlayers();
+    if (nonEliminatedCount < 2)
         throw InvalidStateError("Need at least 2 non-eliminated players to prepare a hand");
     
     communityCards_.clear();
@@ -101,7 +134,7 @@ void GameTable::prepareHand(RandomGenerator& rng) {
 
     for (int c = 0; c < static_cast<int>(PokerConstants::POCKET_CARDS); ++c) {
         int idx = getNextNonEliminatedIndex(dealerIndex_);
-        for (int i = 0; i < activePlayers; ++i) {
+        for (int i = 0; i < nonEliminatedCount; ++i) {
             players_[idx]->receiveCard(deck_.draw());
             idx = getNextNonEliminatedIndex(idx);
         }
@@ -127,6 +160,8 @@ void GameTable::clear() {
     deck_.reset();
     dealerIndex_ = -1;
 }
+
+// ---------------- BettingRound --------------
 
 BettingRound::BettingRound(GameTable& table) 
     : table_(table), currentPlayerIndex_(-1), currentBet_(0), minRaise_(0),
@@ -264,24 +299,303 @@ void BettingRound::applyAction(const Action& action) {
 }
 
 bool BettingRound::isFinished() const {
-    int playerCount = table_.getPlayerCount();
-    int activeCount = 0;
-    int inHandCount = 0;
+    int inHandCount = table_.countInHandPlayers();
+    int activeCount = table_.countActivePlayers();
     bool allActiveSettled = true;
 
-    for (int i = 0; i < playerCount; ++i) {
-        const Player* player = table_.getPlayer(i);
-        if (player->getStatus() == PlayerStatus::Active || player->getStatus() == PlayerStatus::AllIn)
-            ++inHandCount;
-        if (player->getStatus() == PlayerStatus::Active) {
-            ++activeCount;
-            if (lastActedBet_[i] == -1 || player->getRoundBet() != currentBet_)
-                allActiveSettled = false; 
+    if (inHandCount > 1 && activeCount > 0) {
+        int playerCount = table_.getPlayerCount();
+        for (int i = 0; i < playerCount; ++i) {
+            const Player* player = table_.getPlayer(i);
+            if (player->getStatus() == PlayerStatus::Active) {
+                if (lastActedBet_[i] == -1 || player->getRoundBet() != currentBet_)
+                    allActiveSettled = false;
+            }
         }
     }
 
     return (inHandCount <=1) || (activeCount == 0) || allActiveSettled;
 }
 
+// -------------------- PotManager ------------------
 
+PotManager::PotManager(GameTable& table, const HandEvaluator& evaluator)
+    : table_(table), evaluator_(evaluator)
+{}
 
+int PotManager::getTotalPot() const { // collect form each
+    int total = 0;
+    int playerCount = table_.getPlayerCount();
+    for (int i = 0; i < playerCount; ++i)
+        total += table_.getPlayer(i)->getTotalBet();
+    return total;
+}
+
+void PotManager::distributePots() {
+    int playerCount = table_.getPlayerCount();
+    
+    if (playerCount == 0) {
+        throw InvalidStateError("Cannot distribute pots with no players at table");
+    }
+
+    int inHandCount = 0;
+    int lastInHandIdx = -1;
+    for (int i = 0; i < playerCount; ++i) {
+        PlayerStatus status = table_.getPlayer(i)->getStatus();
+        if (status == PlayerStatus::Active || status == PlayerStatus::AllIn) {
+            ++inHandCount;
+            lastInHandIdx = i;
+        }
+    }
+
+    if (inHandCount == 0)
+        throw InvalidStateError("Cannot distribute pots with no players in hand");
+    else if (inHandCount == 1) {
+        int totalPot = getTotalPot();
+        for (int i = 0; i < playerCount; ++i)
+            table_.getPlayer(i)->settleHand(i == lastInHandIdx ? totalPot : 0);
+    }
+    else { // showdown setup
+        Array<int, GameConfig::MAX_PLAYERS> remaining; // amount chips left
+        Array<int, GameConfig::MAX_PLAYERS> winnings; // amount chips to win by each player 
+        Array<bool, GameConfig::MAX_PLAYERS> eligible; // can each player win money (allin/active) begin with main pot
+        Array<HandRank, GameConfig::MAX_PLAYERS> hands; // each player hand rank
+
+        const Array<Card, PokerConstants::BOARD_CARDS>& board = table_.getCommunityCards();
+
+        // evaluate each player hand
+        for (int i = 0; i < playerCount; ++i) {
+            const Player* p = table_.getPlayer(i);
+            remaining.pushBack(p->getTotalBet());
+            winnings.pushBack(0);
+
+            bool isEligible = (p->getStatus() == PlayerStatus::Active || p->getStatus() == PlayerStatus::AllIn);
+            eligible.pushBack(isEligible);
+
+            if (isEligible) {
+                Array<Card, PokerConstants::SEVEN_CARD_COUNT> sevenCards;
+                const Array<Card, PokerConstants::POCKET_CARDS>& pocket = p->getPocketCards();
+                for (int c = 0; c < PokerConstants::POCKET_CARDS; ++c)
+                    sevenCards.pushBack(pocket[c]);
+                for (int c = 0; c < PokerConstants::BOARD_CARDS; ++c)
+                    sevenCards.pushBack(board[c]);
+                hands.pushBack(evaluator_.evaluateBest(sevenCards));
+            }
+            else hands.pushBack(HandRank{});
+        }
+
+        // handling main/side pots
+        bool hasMoreLayers = true;
+        while (hasMoreLayers) {
+            int minBet = -1;
+            for (int i = 0; i < playerCount; ++i) {
+                if (eligible[i] && remaining[i] > 0) {
+                    if (minBet == -1 || remaining[i] < minBet)
+                        minBet = remaining[i];
+                }
+            }
+
+            if (minBet == -1) 
+                hasMoreLayers = false;
+            else { 
+                int potAmount = 0;
+                // contenders to win this pot - main/side
+                Array<bool, GameConfig::MAX_PLAYERS> contenders; 
+                for (int i = 0; i < playerCount; ++i) {
+                    int contribution = std::min(remaining[i], minBet); // cap at remaining so folede or eliminated have less than MinBet
+                    bool inThisPot = eligible[i] && (remaining[i] >= minBet); // can (?) with this pot
+                    contenders.pushBack(inThisPot);
+                    remaining[i] -= contribution;
+                    potAmount += contribution;
+                }
+
+                bool hasBest = false;
+                HandRank bestHand{};
+                for (int i = 0; i < playerCount; ++i) {
+                    if (contenders[i]) {
+                        if (!hasBest || hands[i] > bestHand) {
+                            bestHand = hands[i];
+                            hasBest = true;
+                        }
+                    }
+                }
+
+                // collect winners id to distubute potAmount
+                Array<int, GameConfig::MAX_PLAYERS> winners;
+                int idx = table_.getNextPlayerIndex(table_.getDealerIndex());
+                for (int step = 0; step < playerCount; ++step) {
+                    if (contenders[idx] && hands[idx] == bestHand)
+                        winners.pushBack(idx);
+                    idx = table_.getNextPlayerIndex(idx);
+                }
+
+                int winnerCount = winners.size();
+                if (winnerCount == 0) 
+                    throw InvalidStateError("No eligible winner found for pot layer");
+                int share = potAmount / winnerCount;
+                int remainder = potAmount % winnerCount; 
+                for (int w = 0; w < winnerCount; ++w)
+                    winnings[winners[w]] += share + (w < remainder ? 1 : 0);
+            }
+        }
+
+        // apply winnings
+        for (int i = 0; i < playerCount; ++i)
+            table_.getPlayer(i)->settleHand(winnings[i]);
+        
+    }
+}
+
+// --------------------- GameEngine -----------------------------
+
+GameEngine::GameEngine(const GameConfig& config)
+    : config_(config),
+      rng_(config.getSeed()),
+      table_{},
+      evaluator_{},
+      bettingRound_(table_),
+      potManager_(table_, evaluator_),
+      stage_(GameStage::NotStarted),
+      currentBigBlind_(config.getInitialBigBlind()),
+      completedHands_(0),
+      paused_(false)
+{}
+
+void GameEngine::beginNextHand() {
+    if (table_.countNonEliminatedPlayers() < 2) 
+        stage_ = GameStage::GameFinished;
+    else {
+        int interval = config_.getBlindIncreaseInterval();
+        if (interval > 0 && completedHands_ > 0 && (completedHands_ % interval == 0))
+            currentBigBlind_ *= 2;
+
+        table_.prepareHand(rng_);
+        stage_ = GameStage::Preflop;
+        bettingRound_.start(currentBigBlind_, true);
+    }
+}
+
+void GameEngine::advanceToNextStage() {
+    if (table_.countInHandPlayers() <= 1) 
+        stage_ = GameStage::Showdown;
+    else if (stage_ == GameStage::Preflop) {
+        table_.dealCommunityCards(3);
+        stage_ = GameStage::Flop;
+        bettingRound_.start(currentBigBlind_, false);
+    }
+    else if (stage_ == GameStage::Flop) {
+        table_.dealCommunityCards(1);
+        stage_ = GameStage::Turn;
+        bettingRound_.start(currentBigBlind_, false);
+    }
+    else if (stage_ == GameStage::Turn) {
+        table_.dealCommunityCards(1);
+        stage_ = GameStage::River;
+        bettingRound_.start(currentBigBlind_, false);
+    }
+    else if (stage_ == GameStage::River) 
+        stage_ = GameStage::Showdown;
+    else 
+        throw InvalidStateError("Cannot advance stage outside of a betting round");
+}
+
+void GameEngine::startGame() {
+    if (stage_ != GameStage::NotStarted && stage_ != GameStage::GameFinished)
+        throw InvalidStateError("Cannot start game while another game is in progress");
+
+    table_.clear();
+    completedHands_ = 0;
+    currentBigBlind_ = config_.getInitialBigBlind();
+    paused_ = false;
+
+    int initialChips = config_.getInitialChips();
+    table_.addPlayer(new HumanPlayer(0, "You", initialChips));
+    char name[8];
+    for (int i = 1; i <= config_.getBotCount(); ++i) {
+        std::snprintf(name, sizeof(name), "Bot %d", i);
+        table_.addPlayer(new BotPlayer(i, name, initialChips, new RandomStrategy()));
+    }
+
+    beginNextHand();
+}
+
+Action GameEngine::makeStep() {
+    Action result{};
+
+    if (!paused_) {
+        if (stage_ == GameStage::Preflop || stage_ == GameStage::Flop ||
+            stage_ == GameStage::Turn || stage_ == GameStage::River) {
+            if (bettingRound_.isFinished())
+                advanceToNextStage();
+            else {
+                int idx = bettingRound_.getCurrentPlayerIndex();
+                Player* current = table_.getPlayer(idx);
+                if (current == nullptr) 
+                    throw InvalidStateError("Current player pointer is null");
+                result = current->step(table_, bettingRound_.getLegalActions(), rng_);
+                if (result.getType() != ActionType::None) 
+                    bettingRound_.applyAction(result);
+            }
+        }
+        else if (stage_ == GameStage::Showdown) {
+            potManager_.distributePots();
+            ++completedHands_;
+            stage_ = (table_.countNonEliminatedPlayers() < 2)
+                         ? GameStage::GameFinished
+                         : GameStage::HandFinished;
+        }
+        else if (stage_ == GameStage::HandFinished) 
+            beginNextHand();
+        else 
+            throw InvalidStateError("Cannot step game in NotStarted or GameFinished stage");
+    }
+
+    // if ActionType::None, game waits for submitHumanAction() from GUI
+    return result;
+}
+
+void GameEngine::submitHumanAction(const Action& action) {
+    if (paused_)
+        throw InvalidStateError("Cannot submit action while game is paused");
+
+    if (stage_ != GameStage::Preflop && stage_ != GameStage::Flop &&
+        stage_ != GameStage::Turn && stage_ != GameStage::River) 
+        throw InvalidStateError("Cannot submit action outside of a betting stage");
+
+    if (bettingRound_.isFinished()) 
+        throw InvalidStateError("Cannot submit action after betting round has finished");
+
+    int idx = bettingRound_.getCurrentPlayerIndex();
+    HumanPlayer* human = dynamic_cast<HumanPlayer*>(table_.getPlayer(idx));
+    if (human == nullptr) 
+        throw InvalidStateError("It is not the human player's turn");
+
+    human->submitAction(action);
+}
+
+void GameEngine::setBotStrategy(int playerIndex, StrategyType type) {
+    int playerCount = table_.getPlayerCount();
+    if (playerIndex < 0 || playerIndex >= playerCount) 
+        throw IndexError(playerIndex, playerCount);
+
+    BotPlayer* bot = dynamic_cast<BotPlayer*>(table_.getPlayer(playerIndex));
+    if (bot == nullptr)
+        throw InvalidStateError("Cannot set strategy for a non-bot player");
+
+    BotStrategy* newStrategy = nullptr;
+    if (type == StrategyType::RandomStrategy)
+        newStrategy = new RandomStrategy();
+    else if (type == StrategyType::TightStrategy)
+        newStrategy = new TightStrategy();
+    else if (type == StrategyType::AggressiveStrategy)
+        newStrategy = new AggressiveStrategy();
+    else if (type == StrategyType::MonteCarloStrategy) 
+        newStrategy = new MonteCarloStrategy();
+    else 
+        throw InvalidStateError("Unknown bot strategy type");
+
+    bot->setStrategy(newStrategy);
+}
+
+void GameEngine::pauseGame() { paused_ = true; }
+void GameEngine::resumeGame() { paused_ = false; }
