@@ -280,5 +280,6 @@ public:
     HandEvaluator();
     HandRank evaluateFive(const Array<Card, PokerConstants::COMBINATION_SIZE>& cards) const;//берет личные и те, что на столе, проверяет число и передает дальше
     HandRank evaluateBest(const Array<Card, PokerConstants::SEVEN_CARD_COUNT>& cards) const;//выбирает лучшую пятикарточную комбинацию из 5–7 доступных
+    //объединяет личн и общ и вызыв evaluateBest
     HandRank evaluate(const Array<Card, PokerConstants::POCKET_CARDS>& pocket, const Array<Card, PokerConstants::BOARD_CARDS>& board) const;//проверяет, что ровно две личные карты и всего доступно минимум пять 
 };

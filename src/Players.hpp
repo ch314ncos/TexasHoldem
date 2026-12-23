@@ -25,7 +25,7 @@ enum class ActionType {
 
 class Action {
     ActionType type_;
-    int amount_;
+    int amount_;//сколько фишек
 
 public:
     Action();
@@ -127,7 +127,7 @@ enum class StrategyType {
 };
 
 class BotStrategy {
-protected:
+protected://чтобы было доступно самому классу и его наследникам но недоступно напрямую из внешнего кода
     BotStrategy() = default;
 public:
     virtual ~BotStrategy() = default;

@@ -172,23 +172,27 @@ int HandRank::getTieBreaker(int index) const {
 }
 
 int HandRank::compare(const HandRank& other) const {
+    int result = 0;
     if (category_ > other.category_) {
-        return 1;
-    }else if(category_ < other.category_) {
-        return -1;
+        result = 1;    }
+    else if (category_ < other.category_) {
+        result = -1;
     }
     else {
-        for (int i = 0;i < PokerConstants::MAX_TIE_BREAKERS;i++) {
-            if (tieBreakers_[i] > other.tieBreakers_[i]) {
-                return 1;
-            }
-            if (tieBreakers_[i] < other.tieBreakers_[i]) {
-                return -1;
+        for (int i = 0; i < PokerConstants::MAX_TIE_BREAKERS; i++) {
+            if (result == 0) {
+                if (tieBreakers_[i] > other.tieBreakers_[i]) {
+                    result = 1;
+                }
+                else if (tieBreakers_[i] < other.tieBreakers_[i]) {
+                    result = -1;
+                }
             }
         }
-        return 0;
     }
+    return result;
 }
+
 bool HandRank::operator==(const HandRank& other) const {
     return compare(other) == 0;
 }

@@ -261,9 +261,11 @@ namespace {
         Strong
     };
 
-    Strength handStrength(const Player& player, const GameTable& table) {
-        const auto& pocket = player.getPocketCards();
-        const auto& board = table.getCommunityCards();
+    Strength handStrength(const Player& player, const GameTable& table) {//оценка карт до и после флопа
+        const Array<Card, PokerConstants::POCKET_CARDS>& pocket =
+            player.getPocketCards();
+        const Array<Card, PokerConstants::BOARD_CARDS>& board =
+            table.getCommunityCards();
         if (pocket.size() != PokerConstants::POCKET_CARDS) {
             throw InvalidStateError("Expected two pocket cards");
         }
@@ -298,7 +300,7 @@ namespace {
     }
 
     //сумма для выбранного действия
-    Action makeAction(ActionType type, const Player& player,
+    Action makeAction(const ActionType& type, const Player& player,
         const LegalActions& legal) {
         int amount = 0;
         if (type == ActionType::Call) {
@@ -329,23 +331,29 @@ namespace {
             return makeAction(T::Call, player, legal);
         }
         //если предпочтительные недоступны
+        //если предпочтительные действия недоступны
         const T fallback[] = {
             T::Fold, T::Call, T::Bet, T::Raise, T::AllIn
         };
+
+        T selected = T::None;
         for (T type : fallback) {
-            if (legal[type]) {
-                return makeAction(type, player, legal);
+            if (selected == T::None && legal[type]) {//если действ не выбрано и подходит
+                selected = type;
             }
         }
-        throw InvalidStateError("No legal actions");
+        if (selected == T::None) {
+            throw InvalidStateError("No legal actions");
+        }
+        return makeAction(selected, player, legal);
     }
 }
 
-
+//decide вне namespace, тк RandomStrategy объявлен в глоб простр имен в hpp
 Action RandomStrategy::decide(const Player& player,
-    const GameTable&, const LegalActions& legal,
+    const GameTable&, const LegalActions& legal,//GameTable& тк случайной не требуется анализировать ситуацию на сто
     RandomGenerator& rng) {
-    constexpr int count = static_cast<int>(ActionType::Count);
+    constexpr int count = static_cast<int>(ActionType::Count);//6, не чрез constexpr, чтобы авт изм при доб нов действия
     Array<ActionType, count> options;
     for (int i = 0; i < count; i++) {
         ActionType type = static_cast<ActionType>(i);
