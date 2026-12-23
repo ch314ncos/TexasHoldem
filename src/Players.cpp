@@ -105,8 +105,6 @@ void HumanPlayer::submitAction(const Action& action) {
 }
 
 Action HumanPlayer::step(const GameTable& table, const LegalActions& legalActions, RandomGenerator& rng) {
-    if (pendingAction_.getType() == ActionType::None) 
-        throw InvalidStateError("No pending action submitted");
     Action action = pendingAction_;
     pendingAction_ = Action(ActionType::None, 0);
     return action;
@@ -155,7 +153,6 @@ Action MonteCarloStrategy::decide(const Player& player,
     int selfInHand = (player.getStatus() == PlayerStatus::Active || player.getStatus() == PlayerStatus::AllIn) ? 1 : 0;
     int opponents = inHand - selfInHand;
     
-    // strange situation, we have to win immediately, so my be do all in, so all will comeback anyway
     if (opponents == 0) {
         if (legalActions[ActionType::Check]) 
             return Action(ActionType::Check, 0);
