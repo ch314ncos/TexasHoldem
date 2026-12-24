@@ -33,7 +33,7 @@ public:
 
     Action(const Action&) = default;
     Action& operator=(const Action&) = default;
-    ~Action() = default;    
+    ~Action() = default;
 
     ActionType getType() const { return type_; }
     int getAmount() const { return amount_; }
@@ -109,6 +109,9 @@ class HumanPlayer : public Player {
 public:
     HumanPlayer(int id, const char* name, int chips);
     ~HumanPlayer() override = default;
+    HumanPlayer(const HumanPlayer& other) = delete;
+    HumanPlayer& operator=(const HumanPlayer& other) = delete;
+
     void submitAction(const Action& action);
     Action step(const GameTable& table, const LegalActions& legalActions, RandomGenerator& rng) override;
 };
@@ -150,6 +153,9 @@ class MonteCarloStrategy : public BotStrategy {
     int simulationCount_;
 public:
     MonteCarloStrategy(int simulationCount = 10000);
+    MonteCarloStrategy(const MonteCarloStrategy&) = delete;
+    MonteCarloStrategy& operator=(const MonteCarloStrategy&) = delete;
+
     Action decide(const Player& player, const GameTable& table, 
             const LegalActions& legalActions, RandomGenerator& rng) override;
     const char* getName() const override { return "MonteCarlo"; }
@@ -161,6 +167,9 @@ public:
 class RandomStrategy : public BotStrategy {
 public:
     RandomStrategy() = default;
+    RandomStrategy(const RandomStrategy&) = delete;
+    RandomStrategy& operator=(const RandomStrategy&) = delete;
+
     Action decide(const Player& player, const GameTable& table, 
         const LegalActions& legalActions, RandomGenerator& rng) override;
     const char* getName() const override { return "Random"; }
@@ -170,6 +179,9 @@ public:
 class TightStrategy : public BotStrategy {
 public:
     TightStrategy() = default;
+    TightStrategy(const TightStrategy&) = delete;
+    TightStrategy& operator=(const TightStrategy&) = delete;
+
     Action decide(const Player& player, const GameTable& table,
         const LegalActions& legalActions, RandomGenerator& rng) override;
     const char* getName() const override { return "Tight"; }
@@ -179,6 +191,9 @@ public:
 class AggressiveStrategy : public BotStrategy {
 public:
     AggressiveStrategy() = default;
+    AggressiveStrategy(const AggressiveStrategy&) = delete;
+    AggressiveStrategy& operator=(const AggressiveStrategy&) = delete;
+
     Action decide(const Player& player, const GameTable& table,
         const LegalActions& legalActions, RandomGenerator& rng) override;
     const char* getName() const override { return "Aggressive"; }

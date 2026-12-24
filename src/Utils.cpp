@@ -94,10 +94,10 @@ bool Card::operator!=(const Card& other) const {
     return (other.suit_ != this->suit_ || other.rank_ != this->rank_);
 }
 
-Deck::Deck() {
+Deck::Deck() : cards_(PokerConstants::DECK_SIZE) {
     reset();
 }
-Deck::Deck(const Array<Card, PokerConstants::DECK_SIZE>& cards) : cards_(cards){}
+Deck::Deck(const Array<Card>& cards) : cards_(cards){}
 
 void Deck::reset() {
     cards_.clear();
@@ -203,13 +203,13 @@ bool HandRank::operator<(const HandRank& other) const {
     return compare(other) < 0;
 }
 
-HandEvaluator::HandEvaluator() = default;
-HandRank HandEvaluator::evaluate(const Array<Card, PokerConstants::POCKET_CARDS>& pocket, const Array<Card, PokerConstants::BOARD_CARDS>& board) const {
+
+HandRank HandEvaluator::evaluate(const Array<Card>& pocket, const Array<Card>& board) const {
     if (pocket.size() != PokerConstants::POCKET_CARDS ||
         pocket.size() + board.size() < PokerConstants::COMBINATION_SIZE) {
         throw EvaluationError("Invalid number of cards");
     }
-    Array <Card, PokerConstants::SEVEN_CARD_COUNT> cards;
+    Array <Card> cards(PokerConstants::SEVEN_CARD_COUNT);
     for (int i = 0; i < pocket.size();i++) {
         cards.pushBack(pocket[i]);
     }
@@ -218,19 +218,20 @@ HandRank HandEvaluator::evaluate(const Array<Card, PokerConstants::POCKET_CARDS>
     }
     return evaluateBest(cards);
 }
-HandRank HandEvaluator::evaluateBest(const Array<Card, PokerConstants::SEVEN_CARD_COUNT>& cards) const {
+HandRank HandEvaluator::evaluateBest(const Array<Card>& cards) const {
     int n = cards.size();
-    if (n < PokerConstants::COMBINATION_SIZE) {
-        throw EvaluationError("Not enough cards");
+    if (n < PokerConstants::COMBINATION_SIZE || n > PokerConstants::SEVEN_CARD_COUNT) {
+        throw EvaluationError("Invalid number of cards");
     }
     HandRank best = HandRank();
 
+    Array<Card> combination(PokerConstants::COMBINATION_SIZE);
     for (int i = 0;i < n - 4;i++) {
         for (int j = i + 1;j < n - 3;j++) {
             for (int k = j + 1;k < n - 2;k++) {
                 for (int l = k + 1;l < n - 1;l++) {
                     for (int m = l + 1;m < n;m++) {
-                        Array <Card, PokerConstants::COMBINATION_SIZE> combination;
+                        combination.clear();
                         int indices[] = { i, j, k, l, m };
                         for (int a : indices) {
                             combination.pushBack(cards[a]);
@@ -247,7 +248,7 @@ HandRank HandEvaluator::evaluateBest(const Array<Card, PokerConstants::SEVEN_CAR
     return best;
 }
 
-HandRank HandEvaluator::evaluateFive(const Array<Card, PokerConstants::COMBINATION_SIZE>& cards) const {
+HandRank HandEvaluator::evaluateFive(const Array<Card>& cards) const {
     if (cards.size() != PokerConstants::COMBINATION_SIZE) {
         throw EvaluationError("Expected exactly five cards");
     }

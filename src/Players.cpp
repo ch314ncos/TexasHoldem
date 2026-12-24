@@ -265,10 +265,8 @@ namespace {
     };
 
     Strength handStrength(const Player& player, const GameTable& table) {//оценка карт до и после флопа
-        const Array<Card, PokerConstants::POCKET_CARDS>& pocket =
-            player.getPocketCards();
-        const Array<Card, PokerConstants::BOARD_CARDS>& board =
-            table.getCommunityCards();
+        const Array<Card>& pocket = player.getPocketCards();
+        const Array<Card>& board = table.getCommunityCards();
         if (pocket.size() != PokerConstants::POCKET_CARDS) {
             throw InvalidStateError("Expected two pocket cards");
         }
@@ -320,7 +318,7 @@ namespace {
 
     Action chooseAction(const Player& player, const LegalActions& legal,
         bool attack, bool canCall) {
-        using T = ActionType;
+        typedef ActionType T;
         if (attack && legal[T::Raise]) {
             return makeAction(T::Raise, player, legal);
         }
@@ -356,8 +354,8 @@ namespace {
 Action RandomStrategy::decide(const Player& player,
     const GameTable&, const LegalActions& legal,//GameTable& тк случайной не требуется анализировать ситуацию на сто
     RandomGenerator& rng) {
-    constexpr int count = static_cast<int>(ActionType::Count);//6, не чрез constexpr, чтобы авт изм при доб нов действия
-    Array<ActionType, count> options;
+    const int count = static_cast<int>(ActionType::Count);//6, не чрез constexpr, чтобы авт изм при доб нов действия
+    Array<ActionType> options(count);
     for (int i = 0; i < count; i++) {
         ActionType type = static_cast<ActionType>(i);
         if (legal[type]) {

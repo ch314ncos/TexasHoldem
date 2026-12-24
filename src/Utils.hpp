@@ -269,7 +269,6 @@ enum class Rank {
 };
 
 
-//class Card {};
 struct Card {
     Suit suit_ = Suit::Clubs;
     Rank rank_ = Rank::Two;
@@ -280,11 +279,15 @@ struct Card {
 
 class Deck {
 private:
-    Array<Card, PokerConstants::DECK_SIZE> cards_;
+    Array<Card> cards_;
 
 public :
     Deck();
-    explicit Deck(const Array<Card, PokerConstants::DECK_SIZE>& cards);//коснтруктор для Монте-Карло
+    explicit Deck(const Array<Card>& cards);//коснтруктор для Монте-Карло
+    Deck(const Deck&) = default;
+    Deck& operator=(const Deck&) = default;
+    ~Deck() = default;
+
     void  reset();
     void shuffle(RandomGenerator& rng);
     Card draw();//достает верхунюю карту из колоды
@@ -315,6 +318,11 @@ private:
 public:
     HandRank();
     HandRank(HandCategory category, const int* tieBreakers);
+
+    HandRank(const HandRank&) = default;
+    HandRank& operator=(const HandRank&) = default;
+    ~HandRank() = default;
+
     HandCategory getCategory() const;
     int getTieBreaker(int index) const;
 
@@ -326,9 +334,13 @@ public:
 
 class HandEvaluator {
 public:
-    HandEvaluator();
-    HandRank evaluateFive(const Array<Card, PokerConstants::COMBINATION_SIZE>& cards) const;//берет личные и те, что на столе, проверяет число и передает дальше
-    HandRank evaluateBest(const Array<Card, PokerConstants::SEVEN_CARD_COUNT>& cards) const;//выбирает лучшую пятикарточную комбинацию из 5–7 доступных
+    HandEvaluator() = default;
+    HandEvaluator(const HandEvaluator&) = default;
+    HandEvaluator& operator=(const HandEvaluator&) = default;
+    ~HandEvaluator() = default;
+
+    HandRank evaluateFive(const Array<Card>& cards) const;//берет личные и те, что на столе, проверяет число и передает дальше
+    HandRank evaluateBest(const Array<Card>& cards) const;//выбирает лучшую пятикарточную комбинацию из 5–7 доступных
     //объединяет личн и общ и вызыв evaluateBest
-    HandRank evaluate(const Array<Card, PokerConstants::POCKET_CARDS>& pocket, const Array<Card, PokerConstants::BOARD_CARDS>& board) const;//проверяет, что ровно две личные карты и всего доступно минимум пять 
+    HandRank evaluate(const Array<Card>& pocket, const Array<Card>& board) const;//проверяет, что ровно две личные карты и всего доступно минимум пять 
 };
