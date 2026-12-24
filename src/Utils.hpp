@@ -101,67 +101,116 @@ public:
 
 // --------------- Array & RandomGenerator ---------------
 
-template <class T, int N>
+template <class T>
 class Array {
-    T data_[N];
+    T* data_;
     int size_;
+    int capacity_;
 
 public:
-    Array();
+    explicit Array(int capacity);
+    Array(const Array& other);
+    Array& operator=(const Array& other);
+    ~Array();
+
     void pushBack(const T& value);
     void popBack();
     T& operator[](int index);
     const T& operator[](int index) const;
     int size() const;
+    int capacity() const;
     bool full() const;
     void clear();
 };
 
-template <class T, int N>
-Array<T, N>::Array()
-    : data_{}, size_(0)
-{}
+template <class T>
+Array<T>::Array(int capacity = 0)
+    : data_(nullptr), size_(0), capacity_(capacity)
+{
+    if (capacity < 0)
+        throw InvalidStateError("Array capacity cannot be negative");
+    if (capacity > 0)
+        data_ = new T[capacity_]();
+}
 
-template <class T, int N>
-void Array<T, N>::pushBack(const T& value) {
+template <class T>
+Array<T>::Array(const Array& other)
+    : data_(nullptr), size_(other.size_), capacity_(other.capacity_)
+{
+    if (capacity_ > 0) {
+        data_ = new T[capacity_]();
+        for (int i = 0; i < size_; ++i)
+            data_[i] = other.data_[i];
+    }
+}
+
+template <class T>
+Array<T>& Array<T>::operator=(const Array& other) {
+    if (this != &other) {
+        T* newData = nullptr;
+        if (other.capacity_ > 0) {
+            newData = new T[other.capacity_]();
+            for (int i = 0; i < other.size_; ++i)
+                newData[i] = other.data_[i];
+        }
+        delete[] data_;
+        data_ = newData;
+        capacity_ = other.capacity_;
+        size_ = other.size_;
+    }
+    return *this;
+}
+
+template <class T>
+Array<T>::~Array() {
+    delete[] data_;
+}
+
+template <class T>
+void Array<T>::pushBack(const T& value) {
     if (full())
-        throw CapacityError(N);
+        throw CapacityError(capacity_);
     data_[size_++] = value;
 }
 
-template <class T, int N>
-void Array<T, N>::popBack() {
+template <class T>
+void Array<T>::popBack() {
     if (size_ == 0)
         throw ContainerError("Array is empty");
     data_[--size_] = T();
 }
 
-template <class T, int N>
-T& Array<T, N>::operator[](int index) {
+template <class T>
+T& Array<T>::operator[](int index) {
     if (index < 0 || index >= size_) 
         throw IndexError(index, size_);
     return data_[index];
 }
 
-template <class T, int N>
-const T& Array<T, N>::operator[](int index) const {
+template <class T>
+const T& Array<T>::operator[](int index) const {
     if (index < 0 || index >= size_)
         throw IndexError(index, size_);
     return data_[index];
 }
 
-template <class T, int N>
-int Array<T, N>::size() const {
+template <class T>
+int Array<T>::size() const {
     return size_;
 }
 
-template <class T, int N>
-bool Array<T, N>::full() const {
-    return size_ == N;
+template <class T>
+int Array<T>::capacity() const {
+    return capacity_;
 }
 
-template <class T, int N>
-void Array<T, N>::clear() {
+template <class T>
+bool Array<T>::full() const {
+    return size_ == capacity_;
+}
+
+template <class T>
+void Array<T>::clear() {
     while (size_ > 0)
         data_[--size_] = T();
 }
