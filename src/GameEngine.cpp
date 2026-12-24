@@ -37,7 +37,9 @@ GameConfig::GameConfig(int botCount, int initialChips, int bigBlind,
 // ------------ GameTable --------------
 
 GameTable::GameTable()
-    : players_{}, deck_{}, communityCards_{}, dealerIndex_(-1)
+    : players_(GameConfig::MAX_PLAYERS), deck_{},
+      communityCards_(PokerConstants::BOARD_CARDS),
+      dealerIndex_(-1)
 {}
 
 GameTable::~GameTable() { clear(); }
@@ -167,9 +169,9 @@ void GameTable::clear() {
 
 // ---------------- BettingRound --------------
 
-BettingRound::BettingRound(GameTable& table) 
+BettingRound::BettingRound(GameTable& table)
     : table_(table), currentPlayerIndex_(-1), currentBet_(0), minRaise_(0),
-        lastActedBet_{}
+      lastActedBet_(GameConfig::MAX_PLAYERS)
 {}
 
 void BettingRound::start(int bigBlind, bool isPreflop) {
@@ -360,14 +362,15 @@ void PotManager::distributePots() {
             table_.getPlayer(i)->settleHand(i == lastInHandIdx ? totalPot : 0);
     }
     else { // showdown setup
-        Array<int, GameConfig::MAX_PLAYERS> remaining; // amount chips left
-        Array<int, GameConfig::MAX_PLAYERS> winnings; // amount chips to win by each player 
-        Array<bool, GameConfig::MAX_PLAYERS> eligible; // can each player win money (allin/active) begin with main pot
-        Array<HandRank, GameConfig::MAX_PLAYERS> hands; // each player hand rank
+        Array<int> remaining(GameConfig::MAX_PLAYERS); // amount chips left
+        Array<int> winnings(GameConfig::MAX_PLAYERS); // amount chips to win by each player 
+        Array<bool> eligible(GameConfig::MAX_PLAYERS); // can each player win money (allin/active) begin with main pot
+        Array<HandRank> hands(GameConfig::MAX_PLAYERS); // each player hand rank
 
-        const Array<Card, PokerConstants::BOARD_CARDS>& board = table_.getCommunityCards();
+        const Array<Card>& board = table_.getCommunityCards();
 
         // evaluate each player hand
+        Array<Card> sevenCards(PokerConstants::SEVEN_CARD_COUNT);
         for (int i = 0; i < playerCount; ++i) {
             const Player* p = table_.getPlayer(i);
             remaining.pushBack(p->getTotalBet());
@@ -377,8 +380,8 @@ void PotManager::distributePots() {
             eligible.pushBack(isEligible);
 
             if (isEligible) {
-                Array<Card, PokerConstants::SEVEN_CARD_COUNT> sevenCards;
-                const Array<Card, PokerConstants::POCKET_CARDS>& pocket = p->getPocketCards();
+                sevenCards.clear();
+                const Array<Card>& pocket = p->getPocketCards();
                 for (int c = 0; c < PokerConstants::POCKET_CARDS; ++c)
                     sevenCards.pushBack(pocket[c]);
                 for (int c = 0; c < PokerConstants::BOARD_CARDS; ++c)
@@ -389,7 +392,10 @@ void PotManager::distributePots() {
         }
 
         // handling main/side pots
+        Array<int> winners(GameConfig::MAX_PLAYERS);
+        Array<bool> contenders(GameConfig::MAX_PLAYERS);
         bool hasMoreLayers = true;
+        
         while (hasMoreLayers) {
             int minBet = -1;
             for (int i = 0; i < playerCount; ++i) {
@@ -404,7 +410,7 @@ void PotManager::distributePots() {
             else { 
                 int potAmount = 0;
                 // contenders to win this pot - main/side
-                Array<bool, GameConfig::MAX_PLAYERS> contenders; 
+                contenders.clear();
                 for (int i = 0; i < playerCount; ++i) {
                     int contribution = std::min(remaining[i], minBet); // cap at remaining so folede or eliminated have less than MinBet
                     bool inThisPot = eligible[i] && (remaining[i] >= minBet); // can (?) with this pot
@@ -425,7 +431,7 @@ void PotManager::distributePots() {
                 }
 
                 // collect winners id to distubute potAmount
-                Array<int, GameConfig::MAX_PLAYERS> winners;
+                winners.clear();
                 int idx = table_.getNextPlayerIndex(table_.getDealerIndex());
                 for (int step = 0; step < playerCount; ++step) {
                     if (contenders[idx] && hands[idx] == bestHand)

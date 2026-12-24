@@ -45,9 +45,9 @@ public:
 };
 
 class GameTable {
-    Array<Player*, GameConfig::MAX_PLAYERS> players_;
+    Array<Player*> players_;
     Deck deck_;
-    Array<Card, PokerConstants::BOARD_CARDS> communityCards_;
+    Array<Card> communityCards_;
     int dealerIndex_;
 
 public:
@@ -69,7 +69,7 @@ public:
     int countInHandPlayers() const;
 
     int getPlayerCount() const { return players_.size(); }
-    const Array<Card, PokerConstants::BOARD_CARDS>& getCommunityCards() const { return communityCards_; }
+    const Array<Card>& getCommunityCards() const { return communityCards_; }
     int getDealerIndex() const { return dealerIndex_; }
 
     void prepareHand(RandomGenerator& rng);
@@ -82,7 +82,7 @@ class BettingRound {
     int currentPlayerIndex_;
     int currentBet_;
     int minRaise_;
-    Array<int, GameConfig::MAX_PLAYERS> lastActedBet_;
+    Array<int> lastActedBet_;
 
 public:
     explicit BettingRound(GameTable& table);
