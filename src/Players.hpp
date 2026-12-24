@@ -30,8 +30,10 @@ class Action {
 public:
     Action();
     Action(ActionType type, int amount);
+
     Action(const Action&) = default;
     Action& operator=(const Action&) = default;
+    ~Action() = default;    
 
     ActionType getType() const { return type_; }
     int getAmount() const { return amount_; }
@@ -49,6 +51,11 @@ class LegalActions {
 
 public:
     LegalActions();
+
+    LegalActions(const LegalActions&) = default;
+    LegalActions& operator=(const LegalActions&) = default;
+    ~LegalActions() = default;
+
     int getCallAmount() const { return callAmount_; }
     int getMinRaiseTo() const { return minRaiseTo_; }
     int getMaxRaiseTo() const { return maxRaiseTo_; }
