@@ -4,7 +4,7 @@
 GameTester::GameTester()
     : passedTests_(0),
       failedTests_(0),
-      failureMessages_{}
+      failureMessages_{256}
 {}
 
 void GameTester::check(bool condition, const char* message) {
@@ -13,7 +13,7 @@ void GameTester::check(bool condition, const char* message) {
     else {
         ++failedTests_;
         if (!failureMessages_.full()) {
-            Array<char, 256> msg;
+            Array<char> msg(256);
             if (message != nullptr) {
                 for (int i = 0; i < 255 && message[i] != '\0'; ++i) 
                     msg.pushBack(message[i]);
@@ -25,7 +25,7 @@ void GameTester::check(bool condition, const char* message) {
 }
 
 void GameTester::testArray() {
-    Array<int, 3> arr;
+    Array<int> arr(3);
 
     // 1. Initial state
     check(arr.size() == 0, "Array: initial size should be 0");
@@ -40,7 +40,7 @@ void GameTester::testArray() {
     check(arr[0] == 10 && arr[1] == 20 && arr[2] == 30, "Array: operator[] values mismatch");
 
     // 3. operator[] (const)
-    const Array<int, 3>& constArr = arr;
+    const Array<int>& constArr = arr;
     check(constArr[1] == 20, "Array: const operator[] value mismatch");
 
     // 4. CapacityError on pushBack when full
@@ -770,7 +770,7 @@ void GameTester::testCardsAndDeck() {
     deck.shuffle(rng);
 
     //достаем все карты и проверяем, нет ли повторов
-    Array<Card, PokerConstants::DECK_SIZE> cards;
+    Array<Card> cards(PokerConstants::DECK_SIZE);
     bool duplicate = false;
     for (int i = 0; i < PokerConstants::DECK_SIZE; i++) {
         Card card = deck.draw();
@@ -829,7 +829,7 @@ void GameTester::testHandRank() {
 
 void GameTester::testHandEvaluator() {
     HandEvaluator evaluator;
-    Array<Card, PokerConstants::COMBINATION_SIZE> cards;
+    Array<Card> cards(PokerConstants::COMBINATION_SIZE);
     //туз в этом стрите считается за единицу
     cards.pushBack({Suit::Hearts, Rank::Ace});
     cards.pushBack({Suit::Clubs, Rank::Two});
@@ -883,7 +883,7 @@ void GameTester::testHandEvaluator() {
     check(caught, "HandEvaluator: duplicate card");
 
     //из двух троек берем старшую, младшую используем как пару
-    Array<Card, PokerConstants::SEVEN_CARD_COUNT> all;
+    Array<Card> all(PokerConstants::SEVEN_CARD_COUNT);
     all.pushBack({Suit::Hearts, Rank::Two});
     all.pushBack({Suit::Clubs, Rank::Two});
     all.pushBack({Suit::Spades, Rank::Two});
@@ -895,8 +895,8 @@ void GameTester::testHandEvaluator() {
     check(hand.getCategory() == HandCategory::FullHouse, "HandEvaluator: full house");
     check(hand.getTieBreaker(0) == 13 && hand.getTieBreaker(1) == 2, "HandEvaluator: kings over twos");
 
-    Array<Card, PokerConstants::POCKET_CARDS> pocket;
-    Array<Card, PokerConstants::BOARD_CARDS> board;
+    Array<Card> pocket(PokerConstants::POCKET_CARDS);
+    Array<Card> board(PokerConstants::BOARD_CARDS);
     pocket.pushBack({Suit::Clubs, Rank::Two});
     pocket.pushBack({Suit::Hearts, Rank::Two});
     caught = false;

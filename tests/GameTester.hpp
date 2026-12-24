@@ -5,7 +5,7 @@
 class GameTester {
     int passedTests_;
     int failedTests_;
-    Array<Array<char, 256>, 256> failureMessages_;
+    Array<Array<char>> failureMessages_;
 
     void testArray();
     void testGameConfig();
