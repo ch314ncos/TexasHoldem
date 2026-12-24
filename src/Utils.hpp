@@ -108,7 +108,7 @@ class Array {
     int capacity_;
 
 public:
-    explicit Array(int capacity);
+    explicit Array(int capacity = 0);
     Array(const Array& other);
     Array& operator=(const Array& other);
     ~Array();
@@ -124,7 +124,7 @@ public:
 };
 
 template <class T>
-Array<T>::Array(int capacity = 0)
+Array<T>::Array(int capacity)
     : data_(nullptr), size_(0), capacity_(capacity)
 {
     if (capacity < 0)
