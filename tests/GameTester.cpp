@@ -720,12 +720,18 @@ bool GameTester::runAll() {
 
     testArray();
     testGameConfig();
+    testCardsAndDeck();
+    testHandRank();
     testPlayer();
     testGameTable();
     testBettingRound();
     testPotManager();
+    testHandEvaluator();
+    testSimpleStrategies();
     testBotStrategies();
     testGameEngine();
+
+    
 
     return failedTests_ == 0;
 }
@@ -735,3 +741,259 @@ const char* GameTester::getFailureMessage(int index) const {
         throw IndexError(index, failureMessages_.size());
     return &failureMessages_[index][0];
 } 
+
+// ... Misha's part ...
+
+void GameTester::testCardsAndDeck() {
+    Card ace{Suit::Hearts, Rank::Ace};
+    Card secondAce{Suit::Clubs, Rank::Ace};
+    Card king{Suit::Hearts, Rank::King};
+    Card copy = ace;
+
+    check(ace == copy, "Card: equal cards");
+    check(ace != secondAce, "Card: different suits");
+    check(ace != king, "Card: different ranks");
+
+    Deck deck;
+    check(deck.remaining() == PokerConstants::DECK_SIZE, "Deck: initial size");
+    deck.draw();
+    deck.burn();
+    check(deck.remaining() == PokerConstants::DECK_SIZE - 2, "Deck: draw and burn");
+
+    //перемешиваем оставшиеся карты
+    RandomGenerator rng(42);
+    deck.shuffle(rng);
+    check(deck.remaining() == PokerConstants::DECK_SIZE - 2, "Deck: shuffle changed size");
+
+    deck.reset();
+    check(deck.remaining() == PokerConstants::DECK_SIZE, "Deck: reset");
+    deck.shuffle(rng);
+
+    //достаем все карты и проверяем, нет ли повторов
+    Array<Card, PokerConstants::DECK_SIZE> cards;
+    bool duplicate = false;
+    for (int i = 0; i < PokerConstants::DECK_SIZE; i++) {
+        Card card = deck.draw();
+        for (int j = 0; j < cards.size(); j++) {
+            if (card == cards[j]) {
+                duplicate = true;
+            }
+        }
+        cards.pushBack(card);
+    }
+    check(!duplicate, "Deck: duplicate card after shuffle");
+    check(deck.empty(), "Deck: should be empty");
+
+    bool caught = false;
+    try {
+        deck.draw();
+    } catch (const DeckEmptyError&) {
+        caught = true;
+    }
+    check(caught, "Deck: draw from empty deck");
+
+    //для Монте-Карло убираем 5 известных карт
+    for (int i = 0; i < 5; i++) {
+        cards.popBack();
+    }
+    Deck shortDeck(cards);
+    check(shortDeck.remaining() == 47, "Deck: expected 47 cards");
+    check(shortDeck.draw() == cards[46], "Deck: wrong top card");
+    check(cards.size() == 47, "Deck: original array changed");
+}
+
+void GameTester::testHandRank() {
+    //у обоих пара десяток, отличается последний кикер
+    int first[] = {10, 14, 12, 8, 0};
+    int second[] = {10, 14, 12, 7, 0};
+    HandRank a(HandCategory::OnePair, first);
+    HandRank b(HandCategory::OnePair, second);
+    HandRank same(HandCategory::OnePair, first);
+
+    check(a > b, "HandRank: last kicker");
+    check(b < a, "HandRank: lower kicker");
+    check(a == same, "HandRank: equal hands");
+
+    int pairs[] = {5, 3, 2, 0, 0};
+    HandRank twoPairs(HandCategory::TwoPair, pairs);
+    check(twoPairs > a, "HandRank: two pairs beat one pair");
+
+    bool caught = false;
+    try {
+        a.getTieBreaker(PokerConstants::MAX_TIE_BREAKERS);
+    } catch (const IndexError&) {
+        caught = true;
+    }
+    check(caught, "HandRank: invalid kicker index");
+}
+
+void GameTester::testHandEvaluator() {
+    HandEvaluator evaluator;
+    Array<Card, PokerConstants::COMBINATION_SIZE> cards;
+    //туз в этом стрите считается за единицу
+    cards.pushBack({Suit::Hearts, Rank::Ace});
+    cards.pushBack({Suit::Clubs, Rank::Two});
+    cards.pushBack({Suit::Hearts, Rank::Three});
+    cards.pushBack({Suit::Hearts, Rank::Four});
+    cards.pushBack({Suit::Hearts, Rank::Five});
+    HandRank hand = evaluator.evaluateFive(cards);
+    check(hand.getCategory() == HandCategory::Straight, "HandEvaluator: A2345");
+    check(hand.getTieBreaker(0) == 5, "HandEvaluator: five high straight");
+
+    cards[1].suit_ = Suit::Hearts;
+    hand = evaluator.evaluateFive(cards);
+    check(hand.getCategory() == HandCategory::StraightFlush, "HandEvaluator: straight flush");
+    check(hand.getTieBreaker(0) == 5, "HandEvaluator: five high straight flush");
+
+    cards[1].rank_ = Rank::King;
+    hand = evaluator.evaluateFive(cards);
+    check(hand.getCategory() == HandCategory::Flush, "HandEvaluator: flush");
+    check(hand.getTieBreaker(0) == 14 && hand.getTieBreaker(4) == 3, "HandEvaluator: flush order");
+
+    cards[1].suit_ = Suit::Clubs;
+    hand = evaluator.evaluateFive(cards);
+    check(hand.getCategory() == HandCategory::HighCard, "HandEvaluator: high card");
+
+    cards[1].rank_ = Rank::Ace;
+    hand = evaluator.evaluateFive(cards);
+    check(hand.getCategory() == HandCategory::OnePair && hand.getTieBreaker(1) == 5,
+        "HandEvaluator: pair of aces with five kicker");
+
+    cards[2] = {Suit::Clubs, Rank::Four};
+    hand = evaluator.evaluateFive(cards);
+    check(hand.getCategory() == HandCategory::TwoPair && hand.getTieBreaker(0) == 14 &&
+        hand.getTieBreaker(1) == 4 && hand.getTieBreaker(2) == 5, "HandEvaluator: two pairs");
+
+    cards[2] = {Suit::Spades, Rank::Ace};
+    hand = evaluator.evaluateFive(cards);
+    check(hand.getCategory() == HandCategory::ThreeOfAKind, "HandEvaluator: three aces");
+
+    cards[3] = {Suit::Diamonds, Rank::Ace};
+    hand = evaluator.evaluateFive(cards);
+    check(hand.getCategory() == HandCategory::FourOfAKind && hand.getTieBreaker(1) == 5,
+        "HandEvaluator: four aces with five kicker");
+
+    cards[4] = cards[0];
+    bool caught = false;
+    try {
+        evaluator.evaluateFive(cards);
+    } catch (const EvaluationError&) {
+        caught = true;
+    }
+    check(caught, "HandEvaluator: duplicate card");
+
+    //из двух троек берем старшую, младшую используем как пару
+    Array<Card, PokerConstants::SEVEN_CARD_COUNT> all;
+    all.pushBack({Suit::Hearts, Rank::Two});
+    all.pushBack({Suit::Clubs, Rank::Two});
+    all.pushBack({Suit::Spades, Rank::Two});
+    all.pushBack({Suit::Hearts, Rank::King});
+    all.pushBack({Suit::Clubs, Rank::King});
+    all.pushBack({Suit::Spades, Rank::King});
+    all.pushBack({Suit::Hearts, Rank::Ace});
+    hand = evaluator.evaluateBest(all);
+    check(hand.getCategory() == HandCategory::FullHouse, "HandEvaluator: full house");
+    check(hand.getTieBreaker(0) == 13 && hand.getTieBreaker(1) == 2, "HandEvaluator: kings over twos");
+
+    Array<Card, PokerConstants::POCKET_CARDS> pocket;
+    Array<Card, PokerConstants::BOARD_CARDS> board;
+    pocket.pushBack({Suit::Clubs, Rank::Two});
+    pocket.pushBack({Suit::Hearts, Rank::Two});
+    caught = false;
+    try {
+        evaluator.evaluate(pocket, board);
+    } catch (const EvaluationError&) {
+        caught = true;
+    }
+    check(caught, "HandEvaluator: not enough cards on preflop");
+
+    board.pushBack({Suit::Hearts, Rank::Ten});
+    board.pushBack({Suit::Hearts, Rank::Jack});
+    board.pushBack({Suit::Hearts, Rank::Queen});
+    hand = evaluator.evaluate(pocket, board);
+    check(hand.getCategory() == HandCategory::OnePair, "HandEvaluator: pair on flop");
+    board.pushBack({Suit::Hearts, Rank::King});
+    hand = evaluator.evaluate(pocket, board);
+    check(hand.getCategory() == HandCategory::Flush, "HandEvaluator: flush on turn");
+
+    //лучшая комбинация полностью на столе
+    board.pushBack({Suit::Hearts, Rank::Ace});
+    hand = evaluator.evaluate(pocket, board);
+    check(hand.getCategory() == HandCategory::RoyalFlush, "HandEvaluator: royal flush on board");
+}
+
+void GameTester::testSimpleStrategies() {
+    GameTable table;
+    RandomGenerator rng(42);
+    table.addPlayer(new HumanPlayer(0, "P0", 200));
+    table.addPlayer(new HumanPlayer(1, "P1", 200));
+    table.addPlayer(new HumanPlayer(2, "P2", 200));
+    table.prepareHand(rng);
+    BettingRound round(table);
+    round.start(20, true);
+    LegalActions legal = round.getLegalActions();
+    Player& player = *table.getPlayer(round.getCurrentPlayerIndex());
+
+    RandomStrategy random;
+    TightStrategy tight;
+    AggressiveStrategy aggressive;
+
+    bool valid = true;
+    for (int i = 0; i < 50; i++) {
+        Action action = random.decide(player, table, legal, rng);
+        ActionType type = action.getType();
+        if (type == ActionType::None || type == ActionType::Count || !legal[type]) {
+            valid = false;
+        }
+    }
+    check(valid, "RandomStrategy: illegal action");
+
+    LegalActions empty;
+    bool caught = false;
+    try {
+        random.decide(player, table, empty, rng);
+    } catch (const InvalidStateError&) {
+        caught = true;
+    }
+    check(caught, "RandomStrategy: no legal actions");
+
+    //задаем карты вручную
+    player.prepareHand();
+    player.receiveCard({Suit::Hearts, Rank::Ace});
+    player.receiveCard({Suit::Clubs, Rank::Ace});
+    Action action = tight.decide(player, table, legal, rng);
+    check(action.getType() == ActionType::Raise && action.getAmount() == legal.getMinRaiseTo(),
+        "TightStrategy: raise with aces");
+
+    //колл 20 при 200 фишках, ровно 10%
+    player.prepareHand();
+    player.receiveCard({Suit::Hearts, Rank::Eight});
+    player.receiveCard({Suit::Clubs, Rank::Eight});
+    action = tight.decide(player, table, legal, rng);
+    check(action.getType() == ActionType::Call && action.getAmount() == 20,
+        "TightStrategy: call with eights");
+    action = aggressive.decide(player, table, legal, rng);
+    check(action.getType() == ActionType::Raise, "AggressiveStrategy: raise with eights");
+
+    player.prepareHand();
+    player.receiveCard({Suit::Hearts, Rank::Seven});
+    player.receiveCard({Suit::Clubs, Rank::Two});
+    action = tight.decide(player, table, legal, rng);
+    check(action.getType() == ActionType::Fold, "TightStrategy: fold with 72");
+
+    //одинаковый seed, чтобы заранее знать когда будет блеф
+    RandomGenerator expected(15);
+    RandomGenerator actual(15);
+    bool correct = true;
+    for (int i = 0; i < 50; i++) {
+        bool bluff = expected.nextDouble() < 0.25;
+        action = aggressive.decide(player, table, legal, actual);
+        if (bluff && action.getType() != ActionType::Raise) {
+            correct = false;
+        }
+        if (!bluff && action.getType() != ActionType::Call) {
+            correct = false;
+        }
+    }
+    check(correct, "AggressiveStrategy: bluff or cheap call with 72");
+}

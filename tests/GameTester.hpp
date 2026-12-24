@@ -16,6 +16,12 @@ class GameTester {
     void testBotStrategies();
     void testGameEngine();
 
+    // ... Misha's part ...
+    void testCardsAndDeck();
+    void testHandRank();
+    void testHandEvaluator();
+    void testSimpleStrategies();
+
     void check(bool condition, const char* message);
 
 public:
