@@ -9,6 +9,10 @@ GameConfig::GameConfig()
         seed_(0)
 {}
 
+const int GameConfig::MIN_BOTS;
+const int GameConfig::MAX_BOTS;
+const int GameConfig::MAX_PLAYERS;
+
 GameConfig::GameConfig(int botCount, int initialChips, int bigBlind,
                int blindIncreaseInterval, int turnTime,
                unsigned int seed)

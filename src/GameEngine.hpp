@@ -23,9 +23,9 @@ class GameConfig {
     unsigned int seed_;
 
 public:
-    static constexpr int MIN_BOTS = 1;
-    static constexpr int MAX_BOTS = 4;
-    static constexpr int MAX_PLAYERS = MAX_BOTS + 1;
+    static const int MIN_BOTS = 1;
+    static const int MAX_BOTS = 4;
+    static const int MAX_PLAYERS = MAX_BOTS + 1;
 
     explicit GameConfig();
     GameConfig(int botCount, int initialChips, int bigBlind,
