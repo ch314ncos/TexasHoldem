@@ -69,7 +69,7 @@ class Player {
     int roundBet_;
     int totalBet_;
     PlayerStatus status_;
-    Array<Card, 2> pocketCards_;
+    Array<Card> pocketCards_;
 
 public:
     Player(int id, const char* name, int chips);
@@ -86,7 +86,7 @@ public:
     int getRoundBet() const { return roundBet_; }
     int getTotalBet() const { return totalBet_; }
     PlayerStatus getStatus() const { return status_; }
-    const Array<Card, 2>& getPocketCards() const { return pocketCards_; }
+    const Array<Card>& getPocketCards() const { return pocketCards_; }
 
     void prepareHand();
     void receiveCard(const Card& card);
@@ -131,6 +131,9 @@ protected://чтобы было доступно самому классу и е
     BotStrategy() = default;
 public:
     virtual ~BotStrategy() = default;
+    BotStrategy(const BotStrategy&) = delete;
+    BotStrategy& operator=(const BotStrategy&) = delete;
+
     virtual Action decide(const Player& player, const GameTable& table, 
             const LegalActions& legalActions, RandomGenerator& rng) = 0;
     virtual const char* getName() const = 0;

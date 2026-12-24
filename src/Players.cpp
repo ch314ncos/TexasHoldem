@@ -44,7 +44,8 @@ bool LegalActions::operator[](ActionType type) const {
 
 
 Player::Player(int id, const char* name, int chips) 
-    : id_(id), chips_(chips), roundBet_(0), totalBet_(0), status_(PlayerStatus::Active), pocketCards_{}
+    : id_(id), chips_(chips), roundBet_(0), totalBet_(0), 
+        status_(PlayerStatus::Active), pocketCards_(PokerConstants::POCKET_CARDS)
 {
     if (chips < 0)
         throw InvalidStateError("Initial chips cannot be negative");
@@ -146,8 +147,8 @@ Action MonteCarloStrategy::decide(const Player& player,
     const GameTable& table, const LegalActions& legalActions, 
     RandomGenerator& rng) 
 {
-    const Array<Card, PokerConstants::POCKET_CARDS> myCards = player.getPocketCards();
-    const Array<Card, PokerConstants::BOARD_CARDS> community = table.getCommunityCards();   
+    const Array<Card>& myCards = player.getPocketCards();
+    const Array<Card>& community = table.getCommunityCards();  
 
     int inHand = table.countInHandPlayers();
     int selfInHand = (player.getStatus() == PlayerStatus::Active || player.getStatus() == PlayerStatus::AllIn) ? 1 : 0;
@@ -162,7 +163,7 @@ Action MonteCarloStrategy::decide(const Player& player,
     }
 
     // build deck excluding myCards
-    Array<Card, PokerConstants::DECK_SIZE> baseCards;
+    Array<Card> baseCards(PokerConstants::DECK_SIZE);
     for (int s = static_cast<int>(Suit::Clubs); s < PokerConstants::SUIT_COUNT; ++s) {
         for (int r = PokerConstants::MIN_RANK; r <= PokerConstants::MAX_RANK; ++r) {
             Card c = {static_cast<Suit>(s), static_cast<Rank>(r)};
@@ -185,11 +186,13 @@ Action MonteCarloStrategy::decide(const Player& player,
     double score = 0.0;
     int missingCommunity = PokerConstants::BOARD_CARDS - community.size();
 
+    Array<Card> oppCards(PokerConstants::POCKET_CARDS);
+
     for (int sim = 0; sim < simulationCount_; ++sim) {
         Deck simDeck = baseDeck;
         simDeck.shuffle(rng);
   
-        Array<Card, PokerConstants::BOARD_CARDS> fullBoard = community;
+        Array<Card> fullBoard = community;
         for (int i = 0; i < missingCommunity; ++i) 
             fullBoard.pushBack(simDeck.draw());
         
@@ -199,7 +202,7 @@ Action MonteCarloStrategy::decide(const Player& player,
         int ties = 0;
         
         for (int opp = 0; opp < opponents && !lost; ++opp) {
-            Array<Card, 2> oppCards;
+            oppCards.clear();
             oppCards.pushBack(simDeck.draw());
             oppCards.pushBack(simDeck.draw());
 
