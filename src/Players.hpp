@@ -122,6 +122,9 @@ class BotPlayer : public Player {
 public:
     BotPlayer(int id, const char* name, int chips, BotStrategy* strategy);
     ~BotPlayer() override;
+    BotPlayer(const BotPlayer& other) = delete;
+    BotPlayer& operator=(const BotPlayer& other) = delete;
+    
     Action step(const GameTable& table, const LegalActions& legalActions, RandomGenerator& rng) override;
     void setStrategy(BotStrategy* strategy);
     const char* getStrategyName() const;
