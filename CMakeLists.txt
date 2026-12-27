@@ -3,27 +3,32 @@ project(TexasHoldem LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-if(MSVC)
-    add_compile_options(/utf-8)
-endif()
+set(CMAKE_AUTOMOC ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 
-add_library(PokerCore
-    src/Utils.cpp src/Utils.hpp
-    src/Players.cpp src/Players.hpp
-    src/GameEngine.cpp src/GameEngine.hpp
+# Собираем ядро игры (все .cpp в src/, кроме main.cpp и Gui.cpp)
+file(GLOB CORE_SOURCES CONFIGURE_DEPENDS "src/*.cpp")
+list(FILTER CORE_SOURCES EXCLUDE REGEX "main\\.cpp$|Gui\\.cpp$")
+
+add_library(poker_core STATIC ${CORE_SOURCES})
+target_include_directories(poker_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+
+# Основное приложение с графическим интерфейсом (Qt Widgets)
+add_executable(TexasHoldem
+    src/main.cpp
+    src/Gui.cpp
+    src/Gui.hpp
 )
-target_include_directories(PokerCore PUBLIC src)
+target_link_libraries(TexasHoldem PRIVATE poker_core Qt6::Widgets)
 
-qt_add_executable(TexasHoldem WIN32 src/main.cpp src/Gui.cpp src/Gui.hpp)
-set_target_properties(TexasHoldem PROPERTIES AUTOMOC ON)
-target_link_libraries(TexasHoldem PRIVATE PokerCore Qt6::Widgets)
+# Консольные тесты (без зависимости от Qt)
+add_executable(TexasHoldemTests
+    tests/main.cpp
+    tests/GameTester.cpp
+    tests/GameTester.hpp
+)
+target_link_libraries(TexasHoldemTests PRIVATE poker_core)
 
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/GameTester.cpp" AND
-   EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/main.cpp")
-    enable_testing()
-    add_executable(PokerTests tests/main.cpp tests/GameTester.cpp)
-    target_link_libraries(PokerTests PRIVATE PokerCore)
-    add_test(NAME EngineTests COMMAND PokerTests)
-endif()
+enable_testing()
+add_test(NAME GameTester COMMAND TexasHoldemTests)

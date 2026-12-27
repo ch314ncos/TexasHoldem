@@ -6,24 +6,22 @@
 #include <QTimer>
 
 class QLabel;
-class QMenu;
-class QProgressBar;
+class QComboBox;
+class QGroupBox;
 class QPushButton;
-class QRadioButton;
-class QSlider;
+class QCheckBox;
 class QSpinBox;
 class QStackedWidget;
 
 //параметры нового турнира
 class SettingsDialog : public QDialog {
     Q_OBJECT
-    QSlider* botCountSlider_;
-    QSpinBox* initialChipsSpinBox_;
-    QSpinBox* bigBlindSpinBox_;
-    QRadioButton* fixedBlindsRadio_;
-    QRadioButton* increasingBlindsRadio_;
-    QSlider* blindIntervalSlider_;
-    QSlider* turnTimeSlider_;
+    QSpinBox* botCount_;
+    QSpinBox* initialChips_;
+    QSpinBox* bigBlind_;
+    QCheckBox* increasingBlinds_;
+    QSpinBox* blindInterval_;
+    QSpinBox* turnTime_;
 
 public:
     explicit SettingsDialog(QWidget* parent = nullptr);
@@ -34,30 +32,22 @@ public:
 class TableWidget : public QWidget {
     Q_OBJECT
     const GameEngine* engine_ = nullptr;
-    QMenu* menu_;
-    QAction* random_;
-    QAction* tight_;
-    QAction* aggressive_;
-    QAction* monteCarlo_;
-    int selectedBot_ = -1;
+    QComboBox* strategies_[GameConfig::MAX_BOTS];
 
-    QRect botRect(int index) const;
-    void drawPlayer(QPainter& painter, int index) const;
-    QString playerInfo(int index) const;
-    void drawPocket(QPainter& painter, int index, QRect box, bool showCards) const;
-    void drawPlayerText(QPainter& painter, int index, QRect box, bool active) const;
-    void drawDealer(QPainter& painter, QRect box) const;
-    void drawBet(QPainter& painter, int index, QRect box) const;
-    void drawHand(QPainter& painter, int index, QRect box) const;
-    void selectStrategy(QAction* action);
+    QGroupBox* seats_[GameConfig::MAX_PLAYERS];
+    QLabel* info_[GameConfig::MAX_PLAYERS];
+    QLabel* pocket_[GameConfig::MAX_PLAYERS][2];
+    QLabel* board_[PokerConstants::BOARD_CARDS];
+    QLabel* summary_;
+    QLabel* pot_;
 
-protected:
-    void paintEvent(QPaintEvent* event) override;
-    void mousePressEvent(QMouseEvent* event) override;
+    void selectStrategy(int choice);
+    void updatePlayer(int index);
 
 public:
     explicit TableWidget(QWidget* parent = nullptr);
     void setEngine(const GameEngine* engine);
+    void refresh();
 
 signals:
     void strategyChangeRequested(int playerIndex, StrategyType type);
@@ -66,9 +56,8 @@ signals:
 class ActionPanel : public QWidget {
     Q_OBJECT
     QPushButton* actionButtons_[static_cast<int>(ActionType::Count)];
-    QSlider* betSlider_;
     QSpinBox* betSpinBox_;
-    QProgressBar* timerBar_;
+    QLabel* timeLabel_;
     int callAmount_ = 0;
 
     void chooseAction(int index);
@@ -76,7 +65,7 @@ class ActionPanel : public QWidget {
 public:
     explicit ActionPanel(QWidget* parent = nullptr);
     void setLegalActions(const LegalActions& legal);
-    void setRemainingTime(int remaining, int total);
+    void setRemainingTime(int remaining);
 
 signals:
     void actionRequested(const Action& action);
