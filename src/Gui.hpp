@@ -36,6 +36,7 @@ class TableWidget : public QWidget {
 
     QGroupBox* seats_[GameConfig::MAX_PLAYERS];
     QLabel* info_[GameConfig::MAX_PLAYERS];
+    QLabel*dealer_[GameConfig::MAX_PLAYERS];
     QLabel* pocket_[GameConfig::MAX_PLAYERS][2];
     QLabel* board_[PokerConstants::BOARD_CARDS];
     QLabel* summary_;

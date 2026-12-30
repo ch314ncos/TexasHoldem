@@ -14,6 +14,7 @@
 #include <QSpinBox>
 #include <QStackedWidget>
 #include <QVBoxLayout>
+#include <QSizePolicy>
 
 namespace {
     const char* const actionNames[] = {
@@ -138,6 +139,20 @@ TableWidget::TableWidget(QWidget* parent) : QWidget(parent) {
         QHBoxLayout* cards = new QHBoxLayout;
         pocket_[i][0] = addCard(cards);
         pocket_[i][1] = addCard(cards);
+        
+        dealer_[i]=new QLabel("D");
+        dealer_[i]->setFixedSize(24,24);
+        dealer_[i]->setAlignment(Qt::AlignCenter);
+        dealer_[i]->setStyleSheet(
+            "background:yellow;color : black;"
+            "border-radius : 12px; font-weight:bold;");//превратили квадрат в кргу
+        QSizePolicy policy = dealer_[i]->sizePolicy();
+        policy.setRetainSizeWhenHidden(true);//сохраняем место под метку
+        dealer_[i]->setSizePolicy(policy);
+
+        cards->addWidget(dealer_[i]);
+        dealer_[i]->hide();//скрываем изначально
+
         info_[i] = new QLabel;//текст информация игрока
         info_[i]->setAlignment(Qt::AlignCenter);
         info_[i]->setMinimumHeight(57);
@@ -250,8 +265,8 @@ void TableWidget::updatePlayer(int index) {
     }
 
     QString name = playerName(index);
-    if (index == table.getDealerIndex())
-        name += " (D)";
+    dealer_[index]->setVisible(index == table.getDealerIndex());
+    
     QString state = "Bet " + QString::number(player->getRoundBet());
     if (status == PlayerStatus::Folded)
         state = "Folded";
